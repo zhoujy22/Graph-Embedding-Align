@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.egg-info/
+data/raw/
+data/processed/
+outputs/
+.DS_Store
+data/extracted/
+
+# Local credentials
+.env
+.env.*
+!.env.example
