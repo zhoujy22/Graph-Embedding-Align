@@ -1,3 +1,4 @@
+import math
 import hashlib
 import json
 from pathlib import Path
@@ -5,7 +6,24 @@ import torch
 import numpy as np
 
 PROMPTS = {"task1": "Describe the functionality of this circuit.",
-           "task2": "Describe the implementation details of this circuit."}
+           "task2": "Describe the implementation details of this circuit.",
+           "task3": "Predict this circuit's PPA under the HierRTL dataset implementation conditions. "
+                    "Return only JSON with numeric fields area_um2, power_mw, wns_ns, tns_ns."}
+
+PPA_KEYS = ('area_um2', 'power_mw', 'wns_ns', 'tns_ns')
+
+
+def answer_for(row, task):
+    if task == 'task3':
+        values = row.get('raw_targets')
+        if not isinstance(values, list) or len(values) != 4 or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+            raise ValueError(f"{row['id']}: task3 requires four finite raw PPA targets")
+        return json.dumps(dict(zip(PPA_KEYS, values)), separators=(',', ':'), allow_nan=False)
+    answer = row.get(task)
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError(f"{row['id']}: missing real {task} text label")
+    return answer
 
 
 def split_for(group):
@@ -58,12 +76,13 @@ def graph(row, device):
 
 
 def tokens(row, task, tokenizer, device, max_length=1024):
-    answer = row.get(task)
-    if not isinstance(answer, str) or not answer.strip():
-        raise ValueError(f"{row['id']}: missing real {task} text label")
+    answer = answer_for(row, task)
     prompt = tokenizer.encode(PROMPTS[task] + '\nAnswer:\n', add_special_tokens=False)
     target = tokenizer.encode(answer, add_special_tokens=False)
-    target = target[:max_length - len(prompt) - 1] + [tokenizer.eos_token_id]
+    budget = max_length - len(prompt) - 1
+    if budget < 1 or (task == 'task3' and len(target) > budget):
+        raise ValueError('Answer would be truncated; increase max_length')
+    target = target[:budget] + [tokenizer.eos_token_id]
     ids = torch.tensor([prompt + target], device=device)
     labels = ids.clone()
     labels[:, :len(prompt)] = -100

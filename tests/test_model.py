@@ -6,7 +6,7 @@ from circuit_repr.model import GraphEncoder, CircuitLM
 class ModelTest(unittest.TestCase):
     def test_permutation_and_gradient(self):
         torch.manual_seed(7)
-        encoder = GraphEncoder(3, 16)
+        encoder = GraphEncoder(3, 16, heads=4, dropout=0.)
         x = torch.eye(3); edges = torch.tensor([[0, 1], [1, 2]])
         permutation = torch.tensor([2, 0, 1]); inverse = permutation.argsort()
         torch.testing.assert_close(encoder(x, edges), encoder(x[permutation], inverse[edges]))

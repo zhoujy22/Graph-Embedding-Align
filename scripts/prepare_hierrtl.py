@@ -27,7 +27,7 @@ with out.open('w') as f:
         target = (transformed - norm['mean']) / norm['std']
         row = dict(id=r['id'], design_group=r['rtl_sha256'], split={'valid':'validation'}.get(r['split'],r['split']),
             graph_path=str(root / r['graph']), vocabulary_size=size, input_dim=size+1,
-            targets=target.tolist(), raw_targets=r['ppa'], rtl_path=str(root / r['rtl']),
+            node_count=r['node_count'], targets=target.tolist(), raw_targets=r['ppa'], rtl_path=str(root / r['rtl']),
             source_map=str(root / r['source_map']), source=r['source'], top=r['top'])
         f.write(json.dumps(row)+'\n'); counts[row['split']] += 1
 out.with_suffix('.normalizer.json').write_text(json.dumps(norm, indent=2)+'\n')

@@ -9,7 +9,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--checkpoint', required=True)
 p.add_argument('--adapter')
 p.add_argument('--data', required=True)
-p.add_argument('--task', choices=['task1', 'task2'], default='task1')
+p.add_argument('--task', choices=['task1', 'task2', 'task3'], default='task1')
 p.add_argument('--device', default='cpu')
 p.add_argument('--split', choices=['train', 'validation', 'test'], default='test')
 a = p.parse_args()
@@ -23,7 +23,8 @@ if c['stage'] == 'lora' and not a.adapter:
 if a.adapter:
     from peft import PeftModel
     decoder = PeftModel.from_pretrained(decoder, a.adapter)
-model = CircuitLM(GraphEncoder(s['input_dim'], c['hidden']), decoder, c['hidden'])
+if 'encoder_config' not in s: raise ValueError('Old encoder checkpoint: retrain with Transformer encoder')
+model = CircuitLM(GraphEncoder(**s['encoder_config']), decoder, c['hidden'])
 model.encoder.load_state_dict(s['encoder']); model.projector.load_state_dict(s['projector'])
 model.to(a.device).eval()
 for row in read_records(a.data, a.split):
