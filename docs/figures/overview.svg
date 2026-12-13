@@ -1,0 +1,299 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1030" viewBox="0 0 1600 1030">
+<title>Graph Embedding Align — architecture overview</title>
+<desc>Four layers of local neighbor-attention GNN, 768-dimensional graph embeddings, eight soft tokens inserted in the user message, and three independent downstream tasks.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9" fill="none" stroke="#8A8D92" stroke-width="1.5"/></marker>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#252629} .muted{fill:#777A80} .accent{fill:#F15B55} .label{font-size:30px;font-weight:600} .tag{font-size:23px;font-family:monospace} .module{font-size:25px;font-weight:600} .status{font-size:22px;font-weight:600} .section{font-size:25px;font-weight:600;fill:#777A80} .small{font-size:16px} .tiny{font-size:14px} .title{font-size:54px;font-weight:700;letter-spacing:-1px}</style></defs>
+<rect x="0" y="0" width="1600" height="1030" rx="0" fill="#FAFAF8" stroke="#FAFAF8" stroke-width="1.5"/>
+<rect x="48" y="43" width="6" height="47" rx="2" fill="#F15B55" stroke="#F15B55" stroke-width="1.5"/>
+<text x="74" y="79" class="title" text-anchor="start">Graph Embedding Align</text>
+<text x="48" y="155" class="section" text-anchor="start">01   GRAPH ENCODING</text>
+<g id="circuit-input">
+<rect x="48" y="174" width="264" height="204" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<g id="graph-encoder">
+<rect x="346" y="174" width="264" height="204" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<g id="graph-pooling">
+<rect x="644" y="174" width="264" height="204" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<g id="mlp-projector">
+<rect x="942" y="174" width="264" height="204" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<g id="soft-tokens">
+<rect x="1240" y="174" width="264" height="204" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<path d="M316 270 H339" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M614 270 H637" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M912 270 H935" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1210 270 H1233" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g id="circuit-input-icon">
+<path d="M 123 242 L 172 205" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 123 242 L 172 279" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 172 205 L 231 224" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 172 279 L 231 224" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 172 279 L 231 281" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="123" cy="242" r="9" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="172" cy="205" r="9" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="172" cy="279" r="9" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="231" cy="224" r="9" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="231" cy="281" r="9" fill="white" stroke="#F15B55" stroke-width="2"/>
+<text x="180" y="328" class="label" text-anchor="middle">Circuit graph</text>
+</g>
+<g id="graph-encoder-icon">
+<rect x="400" y="209" width="142" height="34" rx="7" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="407" y="223" width="142" height="34" rx="7" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="414" y="237" width="142" height="34" rx="7" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="421" y="251" width="142" height="34" rx="7" fill="#FFF1EF" stroke="#F15B55" stroke-width="1.5"/>
+<circle cx="451" cy="268" r="4" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="491" cy="268" r="4" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="531" cy="268" r="4" fill="white" stroke="#F15B55" stroke-width="2"/>
+<path d="M455 268 H487 M495 268 H527" stroke="#F15B55" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="478" y="324" class="label" text-anchor="middle">Graph</text>
+<text x="478" y="359" class="label" text-anchor="middle">Transformer</text>
+</g>
+<g id="pooling-icon">
+<rect x="692" y="215" width="57" height="7" rx="2" fill="#E7E8EA" stroke="#DCDDE0" stroke-width="0"/>
+<rect x="692" y="228" width="57" height="7" rx="2" fill="#E7E8EA" stroke="#DCDDE0" stroke-width="0"/>
+<rect x="692" y="241" width="57" height="7" rx="2" fill="#E7E8EA" stroke="#DCDDE0" stroke-width="0"/>
+<rect x="692" y="254" width="57" height="7" rx="2" fill="#E7E8EA" stroke="#DCDDE0" stroke-width="0"/>
+<rect x="692" y="267" width="57" height="7" rx="2" fill="#E7E8EA" stroke="#DCDDE0" stroke-width="0"/>
+<path d="M755 222 L784 248" stroke="#DCDDE0" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M755 243 L784 248" stroke="#DCDDE0" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M755 264 L784 248" stroke="#DCDDE0" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="792" y="224" width="53" height="49" rx="6" fill="#FDE9E7" stroke="#F15B55" stroke-width="1.5"/>
+<text x="776" y="328" class="label" text-anchor="middle">Mean pooling</text>
+</g>
+<g id="projector-icon">
+<path d="M1000 224 L1064 213" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 224 L1064 235" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 224 L1064 257" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 224 L1064 279" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 246 L1064 213" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 246 L1064 235" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 246 L1064 257" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 246 L1064 279" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 268 L1064 213" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 268 L1064 235" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 268 L1064 257" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1000 268 L1064 279" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 213 L1128 224" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 213 L1128 246" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 213 L1128 268" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 235 L1128 224" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 235 L1128 246" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 235 L1128 268" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 257 L1128 224" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 257 L1128 246" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 257 L1128 268" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 279 L1128 224" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 279 L1128 246" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1064 279 L1128 268" stroke="#DCDDE0" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1000" cy="224" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1000" cy="246" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1000" cy="268" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1064" cy="213" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1064" cy="235" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1064" cy="257" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1064" cy="279" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1128" cy="224" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1128" cy="246" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1128" cy="268" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<text x="1074" y="328" class="label" text-anchor="middle">MLP projector</text>
+</g>
+<g id="soft-token-icon">
+<rect x="1268" y="223" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1292" y="231" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1316" y="223" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1340" y="231" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1364" y="223" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1388" y="231" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1412" y="223" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1436" y="231" width="17" height="49" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<text x="1372" y="328" class="label" text-anchor="middle">Circuit tokens</text>
+</g>
+<text x="48" y="429" class="section" text-anchor="start">02   GENERATION</text>
+<g id="chat-template">
+<rect x="48" y="450" width="604" height="238" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="72" y="490" class="label" text-anchor="start">Chat template</text>
+<text x="73" y="528" class="label" text-anchor="start">System prompt</text>
+<rect x="64" y="539" width="572" height="80" rx="9" fill="#FFF0EE" stroke="#FFF0EE" stroke-width="1.5"/>
+<text x="73" y="576" class="label accent" text-anchor="start">User</text>
+<text x="168" y="576" class="tag accent" text-anchor="start">&lt;circuit&gt;</text>
+<rect x="298" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="318" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="338" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="358" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="378" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="398" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="418" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="438" y="552" width="14" height="28" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<text x="463" y="576" class="tag accent" text-anchor="start">&lt;/circuit&gt;</text>
+<text x="168" y="605" class="module" text-anchor="start">+ Task</text>
+<text x="73" y="663" class="label" text-anchor="start">Assistant answer</text>
+</g>
+<path d="M1372 380 V403 H584 V539" stroke="#F15B55" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M662 561 H713" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g id="language-model">
+<rect x="726" y="472" width="326" height="177" rx="18" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="866" y="494" width="46" height="46" rx="7" fill="white" stroke="#252629" stroke-width="1.5"/>
+<path d="M860 505 h6 M912 505 h6 M877 488 v6 M877 540 v6" stroke="#252629" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M860 517 h6 M912 517 h6 M889 488 v6 M889 540 v6" stroke="#252629" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M860 529 h6 M912 529 h6 M901 488 v6 M901 540 v6" stroke="#252629" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="889" y="587" class="label" text-anchor="middle">Qwen2.5-0.5B</text>
+</g>
+<g id="task1">
+<rect x="1134" y="448" width="370" height="66" rx="12" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="1152" y="463" width="28" height="34" rx="4" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<path d="M1159 472 h14" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1159 480 h14" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1159 488 h14" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1198" y="491" class="label" text-anchor="start">T1  Function</text>
+</g>
+<g id="task2">
+<rect x="1134" y="527" width="370" height="66" rx="12" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="1152" y="542" width="28" height="34" rx="4" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<path d="M1159 551 h14" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1159 559 h14" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1159 567 h14" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1198" y="570" class="label" text-anchor="start">T2  Implementation</text>
+</g>
+<g id="task3">
+<rect x="1134" y="606" width="370" height="66" rx="12" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="1151" y="641" width="7" height="13" rx="1" fill="#F15B55" stroke="#F15B55" stroke-width="0"/>
+<rect x="1162" y="628" width="7" height="26" rx="1" fill="#F15B55" stroke="#F15B55" stroke-width="0"/>
+<rect x="1173" y="635" width="7" height="19" rx="1" fill="#F15B55" stroke="#F15B55" stroke-width="0"/>
+<text x="1198" y="649" class="label" text-anchor="start">T3  PPA</text>
+</g>
+<path d="M1054 560 H1090 V481 H1125" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1090 560 H1125" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1090 560 V639 H1125" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="48" y="724" class="section" text-anchor="start">03   TRAINING</text>
+<g id="training-stage-0">
+<rect x="48" y="747" width="464" height="246" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="72" y="789" class="label" text-anchor="start">A  Self-supervision</text>
+<rect x="68" y="816" width="124" height="153" rx="12" fill="#F7F7F8" stroke="#DCDDE0" stroke-width="1.5"/>
+<path d="M 102.64 854.0 L 126.16 836.24" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 102.64 854.0 L 126.16 871.76" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 126.16 836.24 L 154.48 845.36" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 126.16 871.76 L 154.48 845.36" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 126.16 871.76 L 154.48 872.72" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="102.64" cy="854.0" r="4.32" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="126.16" cy="836.24" r="4.32" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="126.16" cy="871.76" r="4.32" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="154.48" cy="845.36" r="4.32" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="154.48" cy="872.72" r="4.32" fill="white" stroke="#F15B55" stroke-width="2"/>
+<rect x="119" y="830" width="15" height="15" rx="3" fill="#F15B55" stroke="#F15B55" stroke-width="1.5"/>
+<text x="130" y="916" class="module" text-anchor="middle">Masked</text>
+<text x="130" y="949" class="status muted" text-anchor="middle">Input</text>
+<rect x="218" y="816" width="124" height="153" rx="12" fill="#FFF5F3" stroke="#F6C5BF" stroke-width="1.5"/>
+<rect x="250" y="830" width="50" height="24" rx="5" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<rect x="255" y="843" width="50" height="24" rx="5" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<rect x="260" y="856" width="50" height="24" rx="5" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<text x="280" y="916" class="module" text-anchor="middle">Encoder</text>
+<text x="280" y="949" class="status accent" text-anchor="middle">Train</text>
+<rect x="368" y="816" width="124" height="153" rx="12" fill="#F7F7F8" stroke="#DCDDE0" stroke-width="1.5"/>
+<path d="M 402.64 854.0 L 426.16 836.24" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 402.64 854.0 L 426.16 871.76" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 426.16 836.24 L 454.48 845.36" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 426.16 871.76 L 454.48 845.36" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 426.16 871.76 L 454.48 872.72" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="402.64" cy="854.0" r="4.32" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="426.16" cy="836.24" r="4.32" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="426.16" cy="871.76" r="4.32" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="454.48" cy="845.36" r="4.32" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="454.48" cy="872.72" r="4.32" fill="white" stroke="#F15B55" stroke-width="2"/>
+<text x="430" y="916" class="module" text-anchor="middle">Rebuild</text>
+<text x="430" y="949" class="status muted" text-anchor="middle">Target</text>
+<path d="M195 855 h20" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M345 855 h20" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</g>
+<g id="training-stage-1">
+<rect x="544" y="747" width="464" height="246" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="568" y="789" class="label" text-anchor="start">B  Alignment</text>
+<rect x="564" y="816" width="124" height="153" rx="12" fill="#F7F7F8" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="596" y="830" width="50" height="24" rx="5" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<rect x="601" y="843" width="50" height="24" rx="5" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<rect x="606" y="856" width="50" height="24" rx="5" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<text x="626" y="916" class="module" text-anchor="middle">Encoder</text>
+<text x="636" y="949" class="status muted" text-anchor="middle">Frozen</text>
+<g transform="translate(579 932) scale(.6)">
+<path d="M3 8 v-5 a6 6 0 0 1 12 0 v5" stroke="#777A80" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="0" y="8" width="21" height="17" rx="4" fill="#F1F1F2" stroke="#777A80" stroke-width="1.3"/>
+</g>
+<rect x="714" y="816" width="124" height="153" rx="12" fill="#FFF5F3" stroke="#F6C5BF" stroke-width="1.5"/>
+<path d="M752 836 L800 841" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M752 836 L800 867" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M752 854 L800 841" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M752 854 L800 867" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M752 872 L800 841" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M752 872 L800 867" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="752" cy="836" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="752" cy="854" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="752" cy="872" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="800" cy="841" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="800" cy="867" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<text x="776" y="916" class="module" text-anchor="middle">MLP</text>
+<text x="786" y="949" class="status accent" text-anchor="middle">Train</text>
+<g transform="translate(729 932) scale(.6)">
+<path d="M0 10 l7 7 l15 -22" stroke="#F15B55" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="864" y="816" width="124" height="153" rx="12" fill="#F7F7F8" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="903" y="831" width="46" height="46" rx="7" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<path d="M897 842 h6 M949 842 h6 M914 825 v6 M914 877 v6" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M897 854 h6 M949 854 h6 M926 825 v6 M926 877 v6" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M897 866 h6 M949 866 h6 M938 825 v6 M938 877 v6" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="926" y="916" class="module" text-anchor="middle">LLM</text>
+<text x="936" y="949" class="status muted" text-anchor="middle">Frozen</text>
+<g transform="translate(879 932) scale(.6)">
+<path d="M3 8 v-5 a6 6 0 0 1 12 0 v5" stroke="#777A80" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="0" y="8" width="21" height="17" rx="4" fill="#F1F1F2" stroke="#777A80" stroke-width="1.3"/>
+</g>
+<path d="M691 855 h20" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M841 855 h20" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</g>
+<g id="training-stage-2">
+<rect x="1040" y="747" width="464" height="246" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="1064" y="789" class="label" text-anchor="start">C  Full fine-tuning</text>
+<rect x="1060" y="816" width="124" height="153" rx="12" fill="#F7F7F8" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="1092" y="830" width="50" height="24" rx="5" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<rect x="1097" y="843" width="50" height="24" rx="5" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<rect x="1102" y="856" width="50" height="24" rx="5" fill="#F0F1F3" stroke="#777A80" stroke-width="1.5"/>
+<text x="1122" y="916" class="module" text-anchor="middle">Encoder</text>
+<text x="1132" y="949" class="status muted" text-anchor="middle">Frozen</text>
+<g transform="translate(1075 932) scale(.6)">
+<path d="M3 8 v-5 a6 6 0 0 1 12 0 v5" stroke="#777A80" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="0" y="8" width="21" height="17" rx="4" fill="#F1F1F2" stroke="#777A80" stroke-width="1.3"/>
+</g>
+<rect x="1210" y="816" width="124" height="153" rx="12" fill="#FFF5F3" stroke="#F6C5BF" stroke-width="1.5"/>
+<path d="M1248 836 L1296 841" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1248 836 L1296 867" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1248 854 L1296 841" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1248 854 L1296 867" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1248 872 L1296 841" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1248 872 L1296 867" stroke="#DCDDE0" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1248" cy="836" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1248" cy="854" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1248" cy="872" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1296" cy="841" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1296" cy="867" r="5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<text x="1272" y="916" class="module" text-anchor="middle">MLP</text>
+<text x="1282" y="949" class="status accent" text-anchor="middle">Train</text>
+<g transform="translate(1225 932) scale(.6)">
+<path d="M0 10 l7 7 l15 -22" stroke="#F15B55" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="1360" y="816" width="124" height="153" rx="12" fill="#FFF5F3" stroke="#F6C5BF" stroke-width="1.5"/>
+<rect x="1399" y="831" width="46" height="46" rx="7" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<path d="M1393 842 h6 M1445 842 h6 M1410 825 v6 M1410 877 v6" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1393 854 h6 M1445 854 h6 M1422 825 v6 M1422 877 v6" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1393 866 h6 M1445 866 h6 M1434 825 v6 M1434 877 v6" stroke="#F15B55" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1422" y="916" class="module" text-anchor="middle">LLM</text>
+<text x="1432" y="949" class="status accent" text-anchor="middle">Train</text>
+<g transform="translate(1375 932) scale(.6)">
+<path d="M0 10 l7 7 l15 -22" stroke="#F15B55" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M1187 855 h20" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1337 855 h20" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</g>
+<path d="M516 870 h22" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1012 870 h22" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</svg>

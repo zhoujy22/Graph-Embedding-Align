@@ -11,3 +11,6 @@ data/extracted/
 .env
 .env.*
 !.env.example
+
+# Downloaded base models
+data/models/

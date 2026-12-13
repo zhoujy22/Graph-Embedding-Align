@@ -2,7 +2,11 @@
 
 使用电路图训练表征，再将图表征对齐到小型语言模型，完成电路功能描述、实现说明和 PPA 预测。
 
-**运行顺序：准备数据 → 自监督预训练 GNN → 为每个任务训练 MLP → LoRA 微调 → 测试集推理。** 三个任务共享 GNN 初始化，分别训练自己的 MLP 与 LoRA，目前不做联合多任务训练。
+**运行顺序：准备数据 → 自监督预训练 GNN → 为每个任务训练 MLP → LLM 全量微调 → 测试集推理。** 三个任务共享 GNN 初始化，分别训练自己的 MLP 与完整 LLM，目前不做联合多任务训练。
+
+![框架 Overview](docs/figures/overview.svg)
+
+[可编辑 SVG](docs/figures/overview.svg) · [PNG 预览](docs/figures/overview.png)
 
 ## 模型和实验逻辑
 
@@ -20,11 +24,11 @@ D 为语言模型的 token embedding 维度。Transformer 是 GNN 层内部的�
 |---|---|---|---|
 | A：`pretrain` | 遮蔽节点类型恢复 + 有向边重建 | GNN、自监督任务头 | 无 |
 | B：`align` | 根据图生成任务答案 | MLP | GNN、LLM |
-| C：`lora` | 根据图生成任务答案 | MLP、LoRA | GNN、LLM 原始参数 |
+| C：`finetune` | 根据图生成任务答案 | MLP、LLM 全部参数 | GNN |
 
 阶段 A 不使用 PPA 或文本标签。默认遮蔽 15% 节点的全部特征、移除 15% 唯一有向边，损失为节点交叉熵与边二分类损失之和。移除边不参与消息传递，负边来自原图不存在的连接。验证使用固定扰动种子。
 
-阶段 B/C 只对答案 token 计算交叉熵。GNN 保持冻结并关闭 dropout；LoRA 作用于 Qwen 的 `q_proj/v_proj`，rank=8、alpha=16。
+阶段 B/C 只对答案 token 计算交叉熵。GNN 保持冻结并关闭 dropout；阶段 B 冻结完整 Qwen，仅更新 MLP；阶段 C 更新 MLP 和 Qwen 全部参数，包括 embedding、注意力、FFN 与输出层，不再使用 PEFT/LoRA。
 
 ### LLM 输入模板与电路 token 位置
 
@@ -48,7 +52,7 @@ assistant: [训练答案；推理时由模型生成]
 
 训练仅监督 assistant 答案与模板结束符；system、user、assistant 开头标记及电路 embeddings 均屏蔽 loss。推理使用完全相同的前缀，在 assistant 起始处生成。`--max-length` 默认 1024，包含文本和 8 个电路 token；超长训练样本明确报错，不静默截断答案。需要时提高该参数并确认基座上下文容量。
 
-GNN 自监督 checkpoint 可继续使用。此前采用裸图前缀的 align/LoRA checkpoint 与新提示格式不兼容，应从 GNN checkpoint 重新执行阶段 B/C；新 checkpoint 记录 `prompt_format=circuit_user_chat_v1`，加载时校验。
+GNN 自监督 checkpoint 可继续使用。此前采用裸图前缀的 align/finetune checkpoint 与新提示格式不兼容，应从 GNN checkpoint 重新执行阶段 B/C；新 checkpoint 记录 `prompt_format=circuit_user_chat_v1`，加载时校验。
 
 ## 1. 安装
 
@@ -63,6 +67,16 @@ python -c "import torch; print('CUDA available:', torch.cuda.is_available())"
 ```
 
 下面命令面向 GPU 服务器，使用 `--device cuda`。本地运行改为 `--device cpu`；MPS 尚未验证。服务器需要与驱动兼容的 CUDA 版 PyTorch。不要复制本机 `.venv/`，`requirements-lock.txt` 仅记录本地验证环境。
+
+### 首次运行：下载 Qwen
+
+阶段 A 只训练 GNN，不需要 Qwen。首次运行阶段 B 时，若本机没有缓存，`from_pretrained` 会下载 Qwen 权重、配置和 tokenizer；后续运行复用缓存。建议在启动双卡之前单独下载，避免训练开始时等待网络：
+
+```bash
+hf download Qwen/Qwen2.5-0.5B-Instruct --local-dir data/models/Qwen2.5-0.5B-Instruct
+```
+
+然后将第 4 节的 `MODEL` 设置为 `data/models/Qwen2.5-0.5B-Instruct`，阶段 B/C 均使用同一值。服务器无外网时，在可联网机器下载后复制整个目录。完整本地目录可配合 `HF_HUB_OFFLINE=1` 使用。若继续使用模型 ID，默认使用 Hugging Face 缓存，可在运行前设置 `HF_HOME` 到服务器磁盘。模型目录已加入 Git 忽略规则。参见 [Transformers 模型加载文档](https://huggingface.co/docs/transformers/v4.57.1/main_classes/model)。
 
 ## 2. 准备数据
 
@@ -134,7 +148,7 @@ case "$TASK" in
   *) echo "Unknown task"; exit 1 ;;
 esac
 MODEL=Qwen/Qwen2.5-0.5B-Instruct
-mkdir -p "outputs/${TASK}_align" "outputs/${TASK}_lora"
+mkdir -p "outputs/${TASK}_align" "outputs/${TASK}_finetune"
 ```
 
 | 任务 | LLM 输出 | 标签来源 |
@@ -155,19 +169,26 @@ python -m circuit_repr.train \
   > "outputs/${TASK}_align/train.log" 2>&1
 ```
 
-确认对齐完成、生成 checkpoint 后，再训练 LoRA：
+确认对齐完成、生成 checkpoint 后，再进行双 A100 全量微调：
 
 ```bash
-python -m circuit_repr.train \
-  --stage lora --task "$TASK" --data "$DATA" \
+torchrun --standalone --nproc_per_node=2 -m circuit_repr.train \
+  --stage finetune --task "$TASK" --data "$DATA" \
   --checkpoint "outputs/${TASK}_align/model.pt" \
   --model "$MODEL" --hidden 768 --gnn-layers 4 --heads 12 --dropout 0.1 \
-  --device cuda --seed 42 --epochs 3 --lr 1e-4 \
-  --output "outputs/${TASK}_lora" \
-  > "outputs/${TASK}_lora/train.log" 2>&1
+  --device cuda --precision bf16 --grad-accum-steps 8 --gradient-checkpointing \
+  --seed 42 --epochs 3 --lr 2e-5 \
+  --output "outputs/${TASK}_finetune" \
+  > "outputs/${TASK}_finetune/train.log" 2>&1
 ```
 
-阶段 B/C 使用同一模型和 encoder 配置。`MODEL` 可设置为服务器本地 Qwen 权重目录。每个任务必须使用自己的 align checkpoint。最终输出包括 `model.pt`、`adapter/`、`tokenizer/`，基座权重不包含在 checkpoint 中。
+阶段 B/C 使用同一模型和 encoder 配置。`MODEL` 可设置为服务器本地 Qwen 权重目录。每个任务必须使用自己的 align checkpoint。阶段 C 输出 `model.pt`（GNN + MLP）、`llm/`（完整微调权重与配置）、`tokenizer/`。迁移或推理时保留整个输出目录；无需另行提供 adapter。当前格式的 align checkpoint 可直接用于全量微调，旧 LoRA checkpoint 不支持此流程。
+
+双卡命令假设**同一台服务器有两张 A100**，每卡一个 DDP 进程；每卡 1 张图 × 累积 8 步 × 2 卡 = 通常每次更新 16 张图，最后不足的累积组按实际数量归一化。各卡保留完整模型和优化器，DDP 不合并两卡显存。训练 sampler 会在样本数不能整除卡数时补齐少量重复样本，验证集不补齐、全局汇总 loss。阶段 B 也可将 `python` 替换为 `torchrun --standalone --nproc_per_node=2` 并添加相同精度/累积参数；阶段 A 默认保持单卡 FP32。
+
+如果是两台服务器各一张 A100，在两台机器使用相同代码和本地数据布局，分别将启动前缀设为 `torchrun --nnodes=2 --nproc_per_node=1 --node_rank=0 --master_addr=<主节点IP> --master_port=29500` 和 `--node_rank=1`，再接 `-m circuit_repr.train` 及相同参数；不要加 `--standalone`。主节点保存输出。
+
+学习率 `2e-5` 是全量微调的起始设置，需根据验证集调优。最大图的显存峰值仍需在服务器实测，不能把双卡总显存视为单图可用显存。
 
 Task 3 通过 LLM 生成原始单位的 `area_um2`、`power_mw`、`wns_ns`、`tns_ns`，没有额外 PPA 回归头，也不将标签数值放入输入。预测对应 HierRTL 的实现条件，不适用于任意工艺或约束。
 
@@ -177,22 +198,21 @@ Task 3 通过 LLM 生成原始单位的 `area_um2`、`power_mw`、`wns_ns`、`tn
 
 ```bash
 python -m circuit_repr.infer \
-  --checkpoint "outputs/${TASK}_lora/model.pt" \
-  --adapter "outputs/${TASK}_lora/adapter" \
+  --checkpoint "outputs/${TASK}_finetune/model.pt" \
   --data "$DATA" --task "$TASK" --split test --device cuda \
-  > "outputs/${TASK}_lora/test_predictions.jsonl"
+  > "outputs/${TASK}_finetune/test_predictions.jsonl"
 ```
 
-输出每个样本的 ID、任务名和预测文本。采用确定性解码，最多生成 256 个 token。推理从 checkpoint 恢复 encoder 配置，仍需要访问训练时指定的基座名称或路径。
+输出每个样本的 ID、任务名和预测文本。采用确定性解码，最多生成 256 个 token。推理从 checkpoint 恢复 encoder 配置；阶段 C 从同目录 `llm/` 和 `tokenizer/` 加载，不访问原始 Qwen 路径，可离线迁移。仅对齐模型的推理仍需要原始基座。
 
 **仅 Task 3** 运行数值评测：
 
 ```bash
 python scripts/evaluate_task3.py \
   --data data/processed/hierrtl.jsonl \
-  --predictions outputs/task3_lora/test_predictions.jsonl \
+  --predictions outputs/task3_finetune/test_predictions.jsonl \
   --split test \
-  > outputs/task3_lora/test_metrics.json
+  > outputs/task3_finetune/test_metrics.json
 ```
 
 评测报告缺失数、无效 JSON 数、有效率及四项 PPA 的 MAE/RMSE。误差只在有效输出上计算，必须同时报告有效率。Task 1/2 使用下面的文本评测入口；功能正确性仍需人工或额外验证。
@@ -206,9 +226,9 @@ export NLTK_DATA="$PWD/data/raw/nltk"
 
 python scripts/evaluate_text.py \
   --data data/processed/deeprtl_matched/both.jsonl \
-  --predictions outputs/task1_lora/test_predictions.jsonl \
+  --predictions outputs/task1_finetune/test_predictions.jsonl \
   --task task1 --split test \
-  --output outputs/task1_lora/text_metrics.json
+  --output outputs/task1_finetune/text_metrics.json
 ```
 
 Task 2 替换上述 task1。默认只计算本地 BLEU-4 与 ROUGE-1/2/L F1，不访问外部模型。
@@ -220,12 +240,12 @@ GPT Score 默认读取本机 `.env.gpt-score`（Git 已忽略，权限设为 600
 ```bash
 python scripts/evaluate_text.py \
   --data data/processed/deeprtl_matched/both.jsonl \
-  --predictions outputs/task1_lora/test_predictions.jsonl \
+  --predictions outputs/task1_finetune/test_predictions.jsonl \
   --task task1 --split test \
   --api-metrics embedding_similarity gpt_score \
   --embedding-model text-embedding-ada-002 \
   --judge-model gpt-4o-mini \
-  --output outputs/task1_lora/text_metrics_all.json
+  --output outputs/task1_finetune/text_metrics_all.json
 ```
 
 此命令会将参考文本与生成文本发送给 API 服务，产生调用费用；不发送 RTL 或图。使用 OpenAI SDK。GPT 裁判使用上述专用配置，embedding 使用 `OPENAI_BASE_URL`；没有任何专用裁判配置时才回退到通用 OpenAI 配置。模型必须是对应服务可用的模型名。Azure deployment 当前没有单独适配。已完成结果按文本、模型、endpoint、prompt 等配置哈希缓存到 `outputs/text_eval_cache/`，重复执行可复用。
@@ -245,12 +265,12 @@ BLEU/ROUGE/GPT Score 使用 0–1 标度（乘 100 可展示为百分制），�
 
 ## 实验记录与当前限制
 
-- 默认逐图更新（batch size=1）、AdamW、梯度裁剪 1.0；未实现混合精度、分布式训练或优化器状态续训。
+- 每卡每次处理一张图，使用 AdamW、梯度裁剪 1.0。支持 DDP、BF16 autocast 和梯度累积；参数与优化器状态保留 FP32。未实现优化器状态续训。
 - 只在训练结束保存最终模型，不自动选择验证集最佳轮次。示例 3 个 epoch 是起始设置，并未调优。
 - `--checkpoint` 用于阶段间初始化；所有阶段需要一致的 encoder 参数。完整实验应记录数据版本、split、随机种子及基座权重版本。
 - 稀疏注意力仍需保存节点和边消息。最大图有 66,105 个节点，全量数据峰值显存尚未验证；当前不静默筛掉大图。
-- 均值读出未显式保留节点总数，模型也未使用全部电路属性。建议增加无图、随机 encoder、仅对齐和 LoRA 等对照，不能仅靠训练 loss 判断电路理解能力。
-- 已验证模型测试、真实图小子集自监督训练及文本匹配；尚未执行全量 GNN 训练或实际 Qwen 微调。
+- 均值读出未显式保留节点总数，模型也未使用全部电路属性。建议增加无图、随机 encoder、仅对齐和全量微调 等对照，不能仅靠训练 loss 判断电路理解能力。
+- 已通过 16 项本地测试、两进程 CPU/Gloo 的 A→B→C 训练回归，以及移走基座目录后的离线推理；测试确认 LLM 各类权重更新且 GNN 不变。分布式回归使用本地随机初始化的小型 Qwen2，尚未在 A100 上执行完整 Qwen2.5/HierRTL 实验，GPU 显存和吞吐仍待实测。
 
 ## 代码导航
 
