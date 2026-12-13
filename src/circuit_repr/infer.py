@@ -4,6 +4,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from .model import GraphEncoder, CircuitLM
 from .data import read_records, graph, PROMPTS
+from .prompting import chat_tokens, PROMPT_FORMAT
 
 p = argparse.ArgumentParser()
 p.add_argument('--checkpoint', required=True)
@@ -15,6 +16,7 @@ p.add_argument('--split', choices=['train', 'validation', 'test'], default='test
 a = p.parse_args()
 s = torch.load(a.checkpoint, map_location='cpu', weights_only=True)
 if 'projector' not in s: raise ValueError('An alignment or LoRA checkpoint is required')
+if s.get('prompt_format') != PROMPT_FORMAT: raise ValueError('Old prompt format: retrain alignment/LoRA')
 c = s['config']
 tokenizer = AutoTokenizer.from_pretrained(c['model'])
 decoder = AutoModelForCausalLM.from_pretrained(c['model'])
@@ -29,8 +31,8 @@ model.encoder.load_state_dict(s['encoder']); model.projector.load_state_dict(s['
 model.to(a.device).eval()
 for row in read_records(a.data, a.split):
     x, edges = graph(row, a.device)
-    ids = tokenizer(PROMPTS[a.task] + '\nAnswer:\n', add_special_tokens=False, return_tensors='pt').input_ids.to(a.device)
-    result = model.generate(x, edges, ids, max_new_tokens=256, do_sample=False,
+    ids, _, position = chat_tokens(tokenizer, PROMPTS[a.task], a.device, max_length=c.get('max_length', 1024), circuit_tokens=model.prefix_tokens)
+    result = model.generate(x, edges, ids, position, max_new_tokens=256, do_sample=False,
                             pad_token_id=tokenizer.eos_token_id)
     print(json.dumps({'id': row['id'], 'task': a.task,
                       'prediction': tokenizer.decode(result[0], skip_special_tokens=True)}, ensure_ascii=False))

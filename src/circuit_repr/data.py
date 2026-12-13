@@ -8,7 +8,7 @@ import numpy as np
 PROMPTS = {"task1": "Describe the functionality of this circuit.",
            "task2": "Describe the implementation details of this circuit.",
            "task3": "Predict this circuit's PPA under the HierRTL dataset implementation conditions. "
-                    "Return only JSON with numeric fields area_um2, power_mw, wns_ns, tns_ns."}
+                    "Return only JSON with numeric fields area_um2 (square micrometers), power_mw (milliwatts), wns_ns and tns_ns (nanoseconds)."}
 
 PPA_KEYS = ('area_um2', 'power_mw', 'wns_ns', 'tns_ns')
 
@@ -75,15 +75,6 @@ def graph(row, device):
     return x, torch.tensor(row['edge_index'], dtype=torch.long, device=device)
 
 
-def tokens(row, task, tokenizer, device, max_length=1024):
-    answer = answer_for(row, task)
-    prompt = tokenizer.encode(PROMPTS[task] + '\nAnswer:\n', add_special_tokens=False)
-    target = tokenizer.encode(answer, add_special_tokens=False)
-    budget = max_length - len(prompt) - 1
-    if budget < 1 or (task == 'task3' and len(target) > budget):
-        raise ValueError('Answer would be truncated; increase max_length')
-    target = target[:budget] + [tokenizer.eos_token_id]
-    ids = torch.tensor([prompt + target], device=device)
-    labels = ids.clone()
-    labels[:, :len(prompt)] = -100
-    return ids, labels
+def tokens(row, task, tokenizer, device, max_length=1024, circuit_tokens=8):
+    from .prompting import chat_tokens
+    return chat_tokens(tokenizer, PROMPTS[task], device, answer_for(row, task), max_length, circuit_tokens)

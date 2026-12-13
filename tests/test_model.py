@@ -15,7 +15,7 @@ class ModelTest(unittest.TestCase):
         model = CircuitLM(encoder, decoder, 16, 2)
         ids = torch.tensor([[1, 2, 3, 4]])
         labels = torch.tensor([[-100, -100, 3, 4]])
-        loss = model(x, edges, ids, labels).loss
+        loss = model(x, edges, ids, labels, 1).loss
         self.assertTrue(torch.isfinite(loss))
         loss.backward()
         self.assertGreater(model.projector[0].weight.grad.abs().sum().item(), 0)

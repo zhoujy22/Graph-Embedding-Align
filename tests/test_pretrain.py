@@ -37,8 +37,12 @@ class PretrainTest(unittest.TestCase):
         self.assertEqual(json.loads(answer_for(row, 'task3'))['area_um2'], 12.34)
         class Tokenizer:
             eos_token_id = 1
+            chat_template = 'test'
+            def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=False):
+                text = ''.join(m['role'] + ':\n' + m['content'] + '<end>\n' for m in messages)
+                return text + ('assistant:\n' if add_generation_prompt else '')
             def encode(self, text, **kwargs): return [ord(c) + 2 for c in text]
-        ids, labels = tokens(row, 'task3', Tokenizer(), 'cpu')
+        ids, labels, _ = tokens(row, 'task3', Tokenizer(), 'cpu')
         prompt = ''.join(chr(int(t)-2) for t in ids[labels == -100])
         self.assertNotIn('12.34', prompt)
         self.assertGreater((labels != -100).sum().item(), 0)

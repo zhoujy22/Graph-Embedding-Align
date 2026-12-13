@@ -6,6 +6,7 @@ from pathlib import Path
 import torch
 from .data import read_records, graph, tokens, answer_for
 from .pretrain import GraphPretrainer
+from .prompting import PROMPT_FORMAT
 from .model import GraphEncoder, CircuitLM
 
 
@@ -27,6 +28,7 @@ def main():
     p.add_argument('--mask-ratio', type=float, default=.15)
     p.add_argument('--edge-ratio', type=float, default=.15)
     p.add_argument('--edge-weight', type=float, default=1.)
+    p.add_argument('--max-length', type=int, default=1024)
     p.add_argument('--seed', type=int, default=42)
     args = p.parse_args()
     if args.epochs < 1: raise ValueError('epochs must be positive')
@@ -64,6 +66,8 @@ def main():
         if args.stage == 'lora' and 'projector' not in state:
             raise ValueError('LoRA requires a trained alignment projector checkpoint')
         if args.stage != 'pretrain' and 'projector' in state:
+            if state.get('prompt_format') != PROMPT_FORMAT:
+                raise ValueError('Old prompt format: restart alignment from the SSL encoder checkpoint')
             model.projector.load_state_dict(state['projector'])
     elif args.stage != 'pretrain':
         raise ValueError('Alignment requires --checkpoint from pretraining; LoRA should use alignment checkpoint')
@@ -73,8 +77,8 @@ def main():
         x, edges = graph(row, args.device)
         if args.stage == 'pretrain':
             return model(x, edges, rng)['loss']
-        ids, labels = tokens(row, args.task, tokenizer, args.device)
-        return model(x, edges, ids, labels).loss
+        ids, labels, position = tokens(row, args.task, tokenizer, args.device, args.max_length, model.prefix_tokens)
+        return model(x, edges, ids, labels, position).loss
     out = Path(args.output); out.mkdir(parents=True, exist_ok=True)
     for epoch in range(args.epochs):
         model.train()
@@ -99,6 +103,7 @@ def main():
         state['node_head'] = model.node_head.state_dict()
         state['edge_head'] = model.edge_head.state_dict()
     else:
+        state['prompt_format'] = PROMPT_FORMAT
         state['projector'] = model.projector.state_dict()
         tokenizer.save_pretrained(out / 'tokenizer')
         if args.stage == 'lora': model.decoder.save_pretrained(out / 'adapter')

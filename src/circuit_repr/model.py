@@ -93,16 +93,24 @@ class CircuitLM(nn.Module):
     def prefix(self, x, edges):
         return self.projector(self.encoder(x, edges)).reshape(1, self.prefix_tokens, -1)
 
-    def forward(self, x, edges, input_ids, labels):
+    def assemble(self, x, edges, input_ids, circuit_position, labels=None):
+        if input_ids.shape[0] != 1 or not 0 <= circuit_position <= input_ids.shape[1]:
+            raise ValueError('Expected one graph with a valid circuit insertion position')
         text = self.decoder.get_input_embeddings()(input_ids)
-        embeds = torch.cat([self.prefix(x, edges).to(text.dtype), text], dim=1)
-        masked = labels.new_full((1, self.prefix_tokens), -100)
-        return self.decoder(inputs_embeds=embeds, attention_mask=torch.ones(embeds.shape[:2], device=embeds.device),
-                            labels=torch.cat([masked, labels], dim=1))
+        graph = self.prefix(x, edges).to(text.dtype)
+        embeds = torch.cat([text[:, :circuit_position], graph, text[:, circuit_position:]], dim=1)
+        attention_mask = torch.ones(embeds.shape[:2], dtype=torch.long, device=embeds.device)
+        if labels is not None:
+            if labels.shape != input_ids.shape: raise ValueError('Label/input shape mismatch')
+            masked = labels.new_full((1, self.prefix_tokens), -100)
+            labels = torch.cat([labels[:, :circuit_position], masked, labels[:, circuit_position:]], dim=1)
+        return embeds, attention_mask, labels
+
+    def forward(self, x, edges, input_ids, labels, circuit_position):
+        embeds, attention_mask, labels = self.assemble(x, edges, input_ids, circuit_position, labels)
+        return self.decoder(inputs_embeds=embeds, attention_mask=attention_mask, labels=labels)
 
     @torch.no_grad()
-    def generate(self, x, edges, input_ids, **kwargs):
-        text = self.decoder.get_input_embeddings()(input_ids)
-        embeds = torch.cat([self.prefix(x, edges).to(text.dtype), text], dim=1)
-        return self.decoder.generate(inputs_embeds=embeds,
-            attention_mask=torch.ones(embeds.shape[:2], device=embeds.device), **kwargs)
+    def generate(self, x, edges, input_ids, circuit_position, **kwargs):
+        embeds, attention_mask, _ = self.assemble(x, edges, input_ids, circuit_position)
+        return self.decoder.generate(inputs_embeds=embeds, attention_mask=attention_mask, **kwargs)

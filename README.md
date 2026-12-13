@@ -26,6 +26,30 @@ D 为语言模型的 token embedding 维度。Transformer 是 GNN 层内部的�
 
 阶段 B/C 只对答案 token 计算交叉熵。GNN 保持冻结并关闭 dropout；LoRA 作用于 Qwen 的 `q_proj/v_proj`，rank=8、alpha=16。
 
+### LLM 输入模板与电路 token 位置
+
+训练和推理共用 `src/circuit_repr/prompting.py`，通过 tokenizer 原生 `apply_chat_template` 构造 system/user/assistant 角色。电路向量插入 user 消息内部，而不是放在整个序列开头：
+
+```text
+system: You are a digital circuit analysis assistant.
+        The user provides a circuit graph encoded as continuous embeddings
+        between <circuit> and </circuit>. Use this representation to answer
+        the requested task. Do not invent unsupported details.
+user:   Circuit representation:
+        <circuit>
+        [8 个连续电路 embedding]
+        </circuit>
+        Task:
+        [Task 1/2/3 的任务指令]
+assistant: [训练答案；推理时由模型生成]
+```
+
+上面是结构示意，实际角色边界使用 Qwen 原生模板。`<circuit>`/`</circuit>` 是普通文本标记，无需扩充 tokenizer 词表；中间是实际 soft embeddings，不输入占位符字符串。八个向量仍由单一池化图向量投影得到，未改为 query pooling。
+
+训练仅监督 assistant 答案与模板结束符；system、user、assistant 开头标记及电路 embeddings 均屏蔽 loss。推理使用完全相同的前缀，在 assistant 起始处生成。`--max-length` 默认 1024，包含文本和 8 个电路 token；超长训练样本明确报错，不静默截断答案。需要时提高该参数并确认基座上下文容量。
+
+GNN 自监督 checkpoint 可继续使用。此前采用裸图前缀的 align/LoRA checkpoint 与新提示格式不兼容，应从 GNN checkpoint 重新执行阶段 B/C；新 checkpoint 记录 `prompt_format=circuit_user_chat_v1`，加载时校验。
+
 ## 1. 安装
 
 在项目根目录执行：
@@ -171,7 +195,53 @@ python scripts/evaluate_task3.py \
   > outputs/task3_lora/test_metrics.json
 ```
 
-评测报告缺失数、无效 JSON 数、有效率及四项 PPA 的 MAE/RMSE。误差只在有效输出上计算，必须同时报告有效率。Task 1/2 的 BLEU、ROUGE 和功能正确性评测尚未实现。
+评测报告缺失数、无效 JSON 数、有效率及四项 PPA 的 MAE/RMSE。误差只在有效输出上计算，必须同时报告有效率。Task 1/2 使用下面的文本评测入口；功能正确性仍需人工或额外验证。
+
+### Task 1/2 文本指标
+
+```bash
+pip install -e '.[eval]'
+python -m nltk.downloader -d data/raw/nltk punkt_tab
+export NLTK_DATA="$PWD/data/raw/nltk"
+
+python scripts/evaluate_text.py \
+  --data data/processed/deeprtl_matched/both.jsonl \
+  --predictions outputs/task1_lora/test_predictions.jsonl \
+  --task task1 --split test \
+  --output outputs/task1_lora/text_metrics.json
+```
+
+Task 2 替换上述 task1。默认只计算本地 BLEU-4 与 ROUGE-1/2/L F1，不访问外部模型。
+
+GPT Score 默认读取本机 `.env.gpt-score`（Git 已忽略，权限设为 600），字段是 `GPT_SCORE_API_KEY` 和 `GPT_SCORE_BASE_URL`。本机已配置智增增，SDK base URL 为 `https://api.zhizengzeng.com/v1`，默认裁判模型仍为 `gpt-4o-mini`。环境变量优先于配置文件；可用 `--judge-env-file` 指定其他文件。迁移服务器时单独配置凭据，不随 Git 上传。
+
+只计算 GPT Score 时使用 `--api-metrics gpt_score`，无需 embedding 的凭据。Embedding 仍独立读取 `OPENAI_API_KEY` / `OPENAI_BASE_URL`；同时计算两项时分别配置：
+
+```bash
+python scripts/evaluate_text.py \
+  --data data/processed/deeprtl_matched/both.jsonl \
+  --predictions outputs/task1_lora/test_predictions.jsonl \
+  --task task1 --split test \
+  --api-metrics embedding_similarity gpt_score \
+  --embedding-model text-embedding-ada-002 \
+  --judge-model gpt-4o-mini \
+  --output outputs/task1_lora/text_metrics_all.json
+```
+
+此命令会将参考文本与生成文本发送给 API 服务，产生调用费用；不发送 RTL 或图。使用 OpenAI SDK。GPT 裁判使用上述专用配置，embedding 使用 `OPENAI_BASE_URL`；没有任何专用裁判配置时才回退到通用 OpenAI 配置。模型必须是对应服务可用的模型名。Azure deployment 当前没有单独适配。已完成结果按文本、模型、endpoint、prompt 等配置哈希缓存到 `outputs/text_eval_cache/`，重复执行可复用。
+
+| 指标 | 当前口径 |
+|---|---|
+| BLEU | NLTK word_tokenize，句级 BLEU-4，method1 平滑，取样本均值 |
+| ROUGE-1/2/L | rouge-score F1，启用 stemming，取样本均值 |
+| Emb. Sim. | 参考与生成文本 embedding 的余弦相似度，默认 ada-002 |
+| GPT Score | 默认 gpt-4o-mini，沿用 GenEDA benchmark 的 0–1 功能相似度裁判提示词，temperature=0 |
+
+BLEU/ROUGE/GPT Score 使用 0–1 标度（乘 100 可展示为百分制），余弦值范围为 -1–1。GPT Score 是裁判评价，不是 token 对数似然，也不是形式化正确性证明。模型生成内容可能影响裁判，正式实验应抽查打分。
+
+默认要求预测覆盖所选集合，拒绝未知/重复 ID 和错误 task。`--allow-missing` 可将缺失预测计为空输出；空输出所有启用指标记 0。API 失败或裁判格式无效记 null，不伪造为 0，报告均值同时给出 scored/failed/coverage。未启用的 API 指标不报告。每样本分数存入同名 `.samples.jsonl`，汇总记录算法、模型配置和库版本。
+
+实现参考 GenEDA commit `0a19fde3f1c1e56f49a367bf5f1914de84e1c951` 的 `eval_metrics.py` 与 Task 1/2 benchmark 脚本。官方不同文件混用 ada-002 和 text-embedding-3-large，本项目以 benchmark 默认的 ada-002 为默认值，可通过参数修改。与官方汇总脚本的区别：不筛掉 ROUGE-1 < 0.35 的样本、不逐样本先四舍五入、按 ID 对齐。因此这些是明确记录口径的 GenEDA-style 指标，不声称与论文分数严格可比；数据集也不同。
 
 ## 实验记录与当前限制
 
