@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120">
+<title>Function &amp; Implementation — research proposal</title>
+<desc>Proposed region-aware circuit tokens and function/implementation branches. Roadmap: diagnose graph dependence, compare region tokens, then validate equivalent implementations. Not an implemented architecture.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9" fill="none" stroke="#8A8D92" stroke-width="1.5"/></marker>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#252629} .muted{fill:#777A80} .accent{fill:#F15B55} .label{font-size:30px;font-weight:600} .tag{font-size:23px;font-family:monospace} .module{font-size:25px;font-weight:600} .status{font-size:22px;font-weight:600} .section{font-size:25px;font-weight:600;fill:#777A80} .small{font-size:16px} .tiny{font-size:14px} .title{font-size:54px;font-weight:700;letter-spacing:-1px}</style></defs>
+<rect x="0" y="0" width="1600" height="1120" rx="0" fill="#FAFAF8" stroke="#FAFAF8" stroke-width="1.5"/>
+<rect x="48" y="43" width="6" height="47" rx="2" fill="#F15B55" stroke="#F15B55" stroke-width="1.5"/>
+<text x="74" y="79" class="title" text-anchor="start">Function &amp; Implementation</text>
+<rect x="1260" y="44" width="292" height="48" rx="12" fill="#FFF0EE" stroke="#F6C5BF" stroke-width="1.5"/>
+<text x="1406" y="76" class="module accent" text-anchor="middle">RESEARCH PLAN</text>
+<text x="48" y="151" class="section" text-anchor="start">01   PROPOSED REPRESENTATION</text>
+<g id="circuit">
+<rect x="48" y="177" width="240" height="221" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<g id="shared-encoder">
+<rect x="330" y="177" width="240" height="221" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<g id="regions">
+<rect x="612" y="177" width="240" height="221" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+</g>
+<path d="M 119.55000000000001 250.0 L 161.2 218.55" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 119.55000000000001 250.0 L 161.2 281.45" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 161.2 218.55 L 211.35 234.7" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 161.2 281.45 L 211.35 234.7" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 161.2 281.45 L 211.35 283.15" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="119.55000000000001" cy="250.0" r="7.6499999999999995" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="161.2" cy="218.55" r="7.6499999999999995" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="161.2" cy="281.45" r="7.6499999999999995" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="211.35" cy="234.7" r="7.6499999999999995" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="211.35" cy="283.15" r="7.6499999999999995" fill="white" stroke="#F15B55" stroke-width="2"/>
+<text x="168" y="355" class="label" text-anchor="middle">Circuit graph</text>
+<rect x="390" y="210" width="104" height="30" rx="6" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="397" y="226" width="104" height="30" rx="6" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="404" y="242" width="104" height="30" rx="6" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="411" y="258" width="104" height="30" rx="6" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<text x="450" y="335" class="label" text-anchor="middle">Shared</text>
+<text x="450" y="371" class="label" text-anchor="middle">GNN</text>
+<rect x="648" y="206" width="81" height="79" rx="13" fill="#FFF0EE" stroke="#F6C5BF" stroke-width="1.5"/>
+<rect x="735" y="228" width="81" height="79" rx="13" fill="#F1F2F4" stroke="#DCDDE0" stroke-width="1.5"/>
+<path d="M667 230 L710 230" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M667 230 L689 263" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M710 230 L689 263" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M689 263 L755 251" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M755 251 L795 251" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M755 251 L776 285" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M795 251 L776 285" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="667" cy="230" r="7" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="710" cy="230" r="7" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="689" cy="263" r="7" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="755" cy="251" r="7" fill="white" stroke="#777A80" stroke-width="2"/>
+<circle cx="795" cy="251" r="7" fill="white" stroke="#777A80" stroke-width="2"/>
+<circle cx="776" cy="285" r="7" fill="white" stroke="#777A80" stroke-width="2"/>
+<text x="732" y="335" class="label" text-anchor="middle">Circuit</text>
+<text x="732" y="371" class="label" text-anchor="middle">regions</text>
+<path d="M292 285 h29" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M574 285 h29" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M856 285 H875 V227 H893" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M875 285 V345 H893" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g id="function-branch">
+<rect x="902" y="177" width="300" height="101" rx="16" fill="#FFF5F3" stroke="#F6C5BF" stroke-width="1.5"/>
+<rect x="923" y="201" width="7" height="44" rx="2" fill="#F15B55" stroke="none" stroke-width="0"/>
+<rect x="937" y="201" width="7" height="32" rx="2" fill="#F15B55" stroke="none" stroke-width="0"/>
+<rect x="951" y="201" width="7" height="44" rx="2" fill="#F15B55" stroke="none" stroke-width="0"/>
+<text x="980" y="237" class="module" text-anchor="start">Function</text>
+</g>
+<path d="M1206 227 H1235" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g id="implementation-branch">
+<rect x="902" y="297" width="300" height="101" rx="16" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="923" y="321" width="7" height="44" rx="2" fill="#777A80" stroke="none" stroke-width="0"/>
+<rect x="937" y="321" width="7" height="32" rx="2" fill="#777A80" stroke="none" stroke-width="0"/>
+<rect x="951" y="321" width="7" height="44" rx="2" fill="#777A80" stroke="none" stroke-width="0"/>
+<text x="980" y="357" class="module" text-anchor="start">Implementation</text>
+</g>
+<path d="M1206 347 H1235" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g id="structured-tokens">
+<rect x="1244" y="177" width="308" height="221" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="1348.0" y="210" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1375.0" y="216" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1402.0" y="210" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1429.0" y="216" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="1348.0" y="271" width="19" height="43" rx="4" fill="#E6E7EA" stroke="#777A80" stroke-width="1"/>
+<rect x="1375.0" y="277" width="19" height="43" rx="4" fill="#E6E7EA" stroke="#777A80" stroke-width="1"/>
+<rect x="1402.0" y="271" width="19" height="43" rx="4" fill="#E6E7EA" stroke="#777A80" stroke-width="1"/>
+<rect x="1429.0" y="277" width="19" height="43" rx="4" fill="#E6E7EA" stroke="#777A80" stroke-width="1"/>
+<text x="1398" y="355" class="label" text-anchor="middle">Circuit tokens</text>
+</g>
+<path d="M1398 401 V426 H560 V487" stroke="#F15B55" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="48" y="466" class="section" text-anchor="start">02   GRAPH-GROUNDED GENERATION</text>
+<g id="chat-template">
+<rect x="48" y="490" width="550" height="232" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="72" y="532" class="label" text-anchor="start">User + task</text>
+<rect x="68" y="551" width="510" height="86" rx="10" fill="#FFF0EE" stroke="#FFF0EE" stroke-width="1.5"/>
+<text x="84" y="585" class="tag accent" text-anchor="start">&lt;circuit&gt;</text>
+<rect x="219" y="562" width="14" height="30" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="241" y="562" width="14" height="30" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="263" y="562" width="14" height="30" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="285" y="562" width="14" height="30" rx="3" fill="#F59D95" stroke="#F15B55" stroke-width="1"/>
+<rect x="307" y="562" width="14" height="30" rx="3" fill="#D9DBDF" stroke="#777A80" stroke-width="1"/>
+<rect x="329" y="562" width="14" height="30" rx="3" fill="#D9DBDF" stroke="#777A80" stroke-width="1"/>
+<rect x="351" y="562" width="14" height="30" rx="3" fill="#D9DBDF" stroke="#777A80" stroke-width="1"/>
+<rect x="373" y="562" width="14" height="30" rx="3" fill="#D9DBDF" stroke="#777A80" stroke-width="1"/>
+<text x="403" y="585" class="tag accent" text-anchor="start">&lt;/circuit&gt;</text>
+<text x="323" y="622" class="module" text-anchor="middle">Function + implementation</text>
+<text x="72" y="687" class="module muted" text-anchor="start">+ PPA conditions</text>
+</g>
+<path d="M604 604 H641" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g id="llm">
+<rect x="650" y="525" width="260" height="169" rx="18" fill="#F4F4F5" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="755" y="550" width="50" height="50" rx="8" fill="white" stroke="#252629" stroke-width="1.5"/>
+<path d="M748 560 h7 M805 560 h7 M765 543 v7 M765 600 v7" stroke="#252629" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M748 575 h7 M805 575 h7 M780 543 v7 M780 600 v7" stroke="#252629" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M748 590 h7 M805 590 h7 M795 543 v7 M795 600 v7" stroke="#252629" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="780" y="655" class="label" text-anchor="middle">LLM</text>
+</g>
+<g id="task-0">
+<rect x="970" y="490" width="582" height="68" rx="12" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="994" y="506" width="31" height="36" rx="5" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<path d="M1001 515 h17" stroke="#F15B55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1001 523 h17" stroke="#F15B55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1001 531 h17" stroke="#F15B55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1050" y="536" class="label" text-anchor="start">T1  Function</text>
+</g>
+<g id="task-1">
+<rect x="970" y="572" width="582" height="68" rx="12" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="994" y="588" width="31" height="36" rx="5" fill="#FFF0EE" stroke="#F15B55" stroke-width="1.5"/>
+<path d="M1001 597 h17" stroke="#F15B55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1001 605 h17" stroke="#F15B55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1001 613 h17" stroke="#F15B55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1050" y="618" class="label" text-anchor="start">T2  Implementation</text>
+</g>
+<g id="task-2">
+<rect x="970" y="654" width="582" height="68" rx="12" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<rect x="995" y="688" width="9" height="15" rx="2" fill="#F15B55" stroke="#F15B55" stroke-width="0"/>
+<rect x="1009" y="670" width="9" height="33" rx="2" fill="#F15B55" stroke="#F15B55" stroke-width="0"/>
+<rect x="1023" y="679" width="9" height="24" rx="2" fill="#F15B55" stroke="#F15B55" stroke-width="0"/>
+<text x="1050" y="700" class="label" text-anchor="start">T3  PPA</text>
+</g>
+<path d="M914 604 H943 V524 H961" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M943 604 H961" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M943 604 V688 H961" stroke="#777A80" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="48" y="785" class="section" text-anchor="start">03   VALIDATE BEFORE SCALING</text>
+<g id="research-stage-0">
+<rect x="48" y="810" width="472" height="260" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="72" y="855" class="label" text-anchor="start">P0  Graph dependence</text>
+<path d="M 117.5 921.0 L 142.0 902.5" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 117.5 921.0 L 142.0 939.5" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 142.0 902.5 L 171.5 912.0" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 142.0 939.5 L 171.5 912.0" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 142.0 939.5 L 171.5 940.5" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="117.5" cy="921.0" r="4.5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="142.0" cy="902.5" r="4.5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="142.0" cy="939.5" r="4.5" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="171.5" cy="912.0" r="4.5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="171.5" cy="940.5" r="4.5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<path d="M360 901 L410 901" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 901 L410 941" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 941 L360 941" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M360 941 L360 901" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M360 901 L410 941" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="360" cy="901" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="410" cy="901" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="410" cy="941" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="360" cy="941" r="5" fill="white" stroke="#F15B55" stroke-width="2"/>
+<path d="M210 906 H320 M210 934 H320" stroke="#F15B55" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M244 893 L285 947 M244 947 L285 893" stroke="#F15B55" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="146" y="1000" class="module" text-anchor="middle">Correct</text>
+<text x="385" y="1000" class="module" text-anchor="middle">Shuffled</text>
+<text x="284" y="1041" class="module muted" text-anchor="middle">Does the graph matter?</text>
+</g>
+<g id="research-stage-1">
+<rect x="552" y="810" width="472" height="260" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="576" y="855" class="label" text-anchor="start">P1  Region tokens</text>
+<rect x="570" y="880" width="81" height="79" rx="13" fill="#FFF0EE" stroke="#F6C5BF" stroke-width="1.5"/>
+<rect x="657" y="902" width="81" height="79" rx="13" fill="#F1F2F4" stroke="#DCDDE0" stroke-width="1.5"/>
+<path d="M589 904 L632 904" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M589 904 L611 937" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M632 904 L611 937" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M611 937 L677 925" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M677 925 L717 925" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M677 925 L698 959" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M717 925 L698 959" stroke="#777A80" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="589" cy="904" r="7" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="632" cy="904" r="7" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="611" cy="937" r="7" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="677" cy="925" r="7" fill="white" stroke="#777A80" stroke-width="2"/>
+<circle cx="717" cy="925" r="7" fill="white" stroke="#777A80" stroke-width="2"/>
+<circle cx="698" cy="959" r="7" fill="white" stroke="#777A80" stroke-width="2"/>
+<path d="M747 924 H810" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="847.0" y="901" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="874.0" y="907" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="901.0" y="901" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<rect x="928.0" y="907" width="19" height="43" rx="4" fill="#F9B8B3" stroke="#F15B55" stroke-width="1"/>
+<text x="654" y="1000" class="module" text-anchor="middle">Regions</text>
+<text x="897" y="1000" class="module" text-anchor="middle">Tokens</text>
+<text x="788" y="1041" class="module muted" text-anchor="middle">Same token budget</text>
+</g>
+<g id="research-stage-2">
+<rect x="1056" y="810" width="496" height="260" rx="18" fill="white" stroke="#DCDDE0" stroke-width="1.5"/>
+<text x="1080" y="855" class="label" text-anchor="start">P2  Equivalent circuits</text>
+<path d="M 1133.65 921.0 L 1160.6 900.65" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1133.65 921.0 L 1160.6 941.35" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1160.6 900.65 L 1193.05 911.1" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1160.6 941.35 L 1193.05 911.1" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1160.6 941.35 L 1193.05 942.45" stroke="#DCDDE0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1133.65" cy="921.0" r="4.95" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1160.6" cy="900.65" r="4.95" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1160.6" cy="941.35" r="4.95" fill="#FDE9E7" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1193.05" cy="911.1" r="4.95" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1193.05" cy="942.45" r="4.95" fill="white" stroke="#F15B55" stroke-width="2"/>
+<g transform="translate(1056 0)">
+<path d="M320 901 H369 V944 H320 Z" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(1056 0)">
+<path d="M320 901 L344 921 L369 944" stroke="#DCDDE0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<circle cx="1376" cy="901" r="6" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1425" cy="901" r="6" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1425" cy="944" r="6" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1376" cy="944" r="6" fill="white" stroke="#F15B55" stroke-width="2"/>
+<circle cx="1400" cy="921" r="6" fill="white" stroke="#F15B55" stroke-width="2"/>
+<path d="M1271 914 h34 M1271 931 h34" stroke="#F15B55" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1304" y="1000" class="module" text-anchor="middle">Same function</text>
+<text x="1304" y="1041" class="module muted" text-anchor="middle">Different implementations</text>
+</g>
+<path d="M523 942 h23" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1027 942 h23" stroke="#777A80" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</svg>
