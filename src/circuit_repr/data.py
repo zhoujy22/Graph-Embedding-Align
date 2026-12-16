@@ -34,7 +34,12 @@ def split_for(group):
 def read_records(path, split=None):
     rows = [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
     groups = {}
+    seen = set()
     for row in rows:
+        if row['id'] in seen: raise ValueError('Duplicate record ID')
+        seen.add(row['id'])
+        if 'graph_path' in row and not Path(row['graph_path']).is_absolute():
+            row['graph_path'] = str((Path(path).resolve().parent / row['graph_path']).resolve())
         assigned = row.get('split', split_for(row['design_group']))
         if assigned not in ('train', 'validation', 'test'):
             raise ValueError('Unknown split')
