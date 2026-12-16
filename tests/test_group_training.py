@@ -148,6 +148,26 @@ class GroupTests(unittest.TestCase):
             pred['rankings']['area_um2']=[['test0']]
             self.assertEqual(evaluator.evaluate(rows,[pred])['metrics']['area_um2']['group_exact_accuracy'],0.)
             self.assertEqual(evaluator.evaluate(rows,[])['metrics']['power_mW']['group_macro_relation_accuracy'],0.)
+            # Published dataset has train/validation only; preserve its assignment and provenance.
+            for r in records+groups:
+                if r['split']=='test':r['split']='validation'
+            for name,items in [('records',records),('ranking_groups',groups)]:
+                (source/(name+'.jsonl')).write_text('\n'.join(json.dumps(r) for r in items))
+            source_manifest=dict(seed=99,families={'train':'train','validation':'validation','test':'validation'})
+            (source/'split_manifest.json').write_text(json.dumps(source_manifest))
+            preserved=root/'preserved'
+            summary=importer.import_dataset(source,preserved,source/'vocabulary.json')
+            self.assertEqual(summary['splits']['test']['groups'],0)
+            self.assertEqual(summary['splits']['validation']['groups'],2)
+            split_record=json.loads((preserved/'split_manifest.json').read_text())
+            self.assertEqual(split_record['mode'],'preserved')
+            self.assertEqual(split_record['source_manifest'],source_manifest)
+            with self.assertRaisesRegex(ValueError,'all-train'):
+                importer.import_dataset(source,root/'resplit',source/'vocabulary.json',1,0)
+            source_manifest['families']['test']='train'
+            (source/'split_manifest.json').write_text(json.dumps(source_manifest))
+            with self.assertRaisesRegex(ValueError,'split_manifest disagrees'):
+                importer.import_dataset(source,root/'mismatch',source/'vocabulary.json')
             records[0]['task1']='different';(source/'records.jsonl').write_text('\n'.join(json.dumps(r) for r in records))
             with self.assertRaisesRegex(ValueError,'Function descriptions differ'):importer.import_dataset(source,root/'bad',source/'vocabulary.json')
 

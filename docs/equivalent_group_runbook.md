@@ -2,9 +2,9 @@
 
 ## 当前数据是否可用
 
-核对 [Incremental-RTLOpt](https://huggingface.co/datasets/Zhouxxing22/Incremental-RTLOpt) 的公开索引：1,091 条记录、300 个有效排序组（每组 2–6 个变体），全部为 train。records 涉及 313 个原始设计，但只有 300 个 family 出现在 ranking_groups；导入仅保留有效组成员。report 的 362 是源运行设计数，不是有效排序设计数。
+当前 [Incremental-RTLOpt](https://huggingface.co/datasets/Zhouxxing22/Incremental-RTLOpt) 已按 family 划分为 **240 个训练组 / 60 个验证组**：共 1,078 条有效变体记录（训练 862、验证 216），没有 test 集。13 条不属于有效排序组的记录独立归档。固定划分记录在数据集的 split_manifest.json；导入时原样保留，不再次随机划分。report 的 362 是源运行设计数，不是有效排序设计数。
 
-数据适合训练流程及初步实验；没有现成独立验证/测试集。PPA 容差文件虽有 reviewed=true，说明文字仍声明是 placeholder，不能据此声称经过噪声校准。面积、功耗、整设计 slack 完全相同的组分别有 70、30、32 个。相等标签可学习并列，但不提供严格优劣监督。
+数据适合训练流程及初步实验；已有 validation，用于模型选择和开发评测；没有独立 test，不能把 validation 结果当作最终无偏测试结果。PPA 容差文件虽有 reviewed=true，说明文字仍声明是 placeholder，不能据此声称经过噪声校准。面积、功耗、整设计 slack 完全相同的组分别有 70、30、32 个。相等标签可学习并列，但不提供严格优劣监督。
 
 ## 表示、缓存和训练
 
@@ -49,16 +49,18 @@ cd ~/workspace/Graph-Embedding-Align
 source .venv/bin/activate
 python -m pip install -e '.[eval]'
 hf download Zhouxxing22/Incremental-RTLOpt --repo-type dataset \
+  --revision 108de36b000ffa5f4658a5a3a27fea109f2b102f \
   --local-dir data/raw/Incremental-RTLOpt
 
 python scripts/import_equivalent_dataset.py \
   --export data/raw/Incremental-RTLOpt \
   --pretrain-vocabulary data/extracted/ppa_slack/vocabulary.json \
-  --validation-families 30 --test-families 30 --split-seed 42 \
-  --out data/processed/incremental_cones_v1
+  --out data/processed/incremental_cones_split_v1
 ```
 
-显式重划分只允许 all-train 导出，按 family 分组固定随机划分并写入 split_manifest.json；若这 300 个有效 family 保持不变，将得到 240/30/30 个 family。这避免同一设计的变体跨 split，但输入 family 目前基于源设计哈希，并不自动识别近重复 RTL 家族。严格泛化实验还需审核近重复以及 HierRTL GNN 预训练是否见过下游 holdout。
+不要传 `--validation-families` / `--test-families`，否则已划分数据会被拒绝再次划分。导入器会保留并核对源 split_manifest，记录 mode=preserved。预期 report.json 为 train: 240 组、862 条记录；validation: 60 组、216 条记录；test: 0。使用新的输出目录，避免混入之前的 all-train 导入结果。
+
+划分避免同一设计的变体跨 split，但输入 family 基于源设计哈希，并不自动识别近重复 RTL 家族。严格泛化实验还需审核近重复以及 HierRTL GNN 预训练是否见过下游 holdout。
 
 导入要求词表逐项相同，并读取每个变体 `design_yosys_netlist.json`，输出 cones/*.json、groups.jsonl、text.jsonl 和 split_manifest.json。不要只下载 graph.npz。原始图路径相对 manifest 保留，迁移需保留目录关系或重新导入。
 
@@ -68,7 +70,7 @@ python scripts/import_equivalent_dataset.py \
 
 ```bash
 MODEL=data/models/Qwen2.5-0.5B-Instruct
-DATA=data/processed/incremental_cones_v1/groups.jsonl
+DATA=data/processed/incremental_cones_split_v1/groups.jsonl
 mkdir -p outputs/cone_align
 set -o pipefail
 
@@ -89,7 +91,7 @@ rank-weight=0 时排序头没有有效监督，其输出不能作为已训练排
 
 ### C：全量微调与排序（容差校准后）
 
-校准后重新导入生成新的目标名次，保持同一 split_manifest 对应的划分；修改导出集合会影响按数量重划分结果，需核对。
+校准后重新导入生成新的目标名次，保留数据集既有 split_manifest 划分，不重新随机划分。
 
 ```bash
 mkdir -p outputs/cone_finetune
@@ -111,20 +113,20 @@ torchrun --standalone --nproc_per_node=2 -m circuit_repr.train_group \
 ```bash
 RUN=outputs/cone_finetune
 CUDA_VISIBLE_DEVICES=1 python -m circuit_repr.infer_group \
-  --checkpoint "$RUN/model.pt" --data "$DATA" --split test \
+  --checkpoint "$RUN/model.pt" --data "$DATA" --split validation \
   --device cuda --max-length 16384 \
-  --output "$RUN/test_group_predictions.jsonl"
+  --output "$RUN/validation_group_predictions.jsonl"
 
 python scripts/evaluate_group.py \
-  --data "$DATA" --predictions "$RUN/test_group_predictions.jsonl" \
-  --split test --output "$RUN/group_metrics.json" --text-output-dir "$RUN"
+  --data "$DATA" --predictions "$RUN/validation_group_predictions.jsonl" \
+  --split validation --output "$RUN/group_metrics.json" --text-output-dir "$RUN"
 
 export NLTK_DATA="$PWD/data/raw/nltk"
 for TASK in task1 task2; do
   python scripts/evaluate_text.py \
-    --data data/processed/incremental_cones_v1/text.jsonl \
+    --data data/processed/incremental_cones_split_v1/text.jsonl \
     --predictions "$RUN/${TASK}_predictions.jsonl" \
-    --task "$TASK" --split test --output "$RUN/${TASK}_metrics.json"
+    --task "$TASK" --split validation --output "$RUN/${TASK}_metrics.json"
 done
 ```
 

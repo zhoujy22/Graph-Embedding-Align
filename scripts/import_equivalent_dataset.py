@@ -100,6 +100,15 @@ def import_dataset(source,out,pretrain_vocabulary,validation_families=0,test_fam
         if validation_families+test_families>=len(families):raise ValueError('Holdout leaves no train families')
         assignment={f:('validation' if i<validation_families else 'test' if i<validation_families+test_families else 'train') for i,f in enumerate(families)}
         for r in groups+text_rows:r['split']=assignment[r['design_group']]
+    split_record=dict(mode='resplit' if validation_families or test_families else 'preserved',
+        families={g['design_group']:g['split'] for g in groups})
+    if validation_families or test_families:
+        split_record['seed']=split_seed
+    elif (source/'split_manifest.json').exists():
+        upstream=json.loads((source/'split_manifest.json').read_text())
+        if any(upstream.get('families',{}).get(f)!=split for f,split in split_record['families'].items()):
+            raise ValueError('Source split_manifest disagrees with record/group splits')
+        split_record['source_manifest']=upstream
     out.mkdir(parents=True)
     (out/'cones').mkdir()
     cone_paths={}
@@ -108,7 +117,7 @@ def import_dataset(source,out,pretrain_vocabulary,validation_families=0,test_fam
     for r in text_rows:r['cone_path']=cone_paths[r['id']]
     for g in groups:
         for m in g['members']:m['cone_path']=cone_paths[m['id']]
-    (out/'split_manifest.json').write_text(json.dumps(dict(seed=split_seed,families={g['design_group']:g['split'] for g in groups}),indent=2))
+    (out/'split_manifest.json').write_text(json.dumps(split_record,indent=2))
     for name,records in [('text.jsonl',text_rows),('groups.jsonl',groups)]:
         (out/name).write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in records))
     report=dict(records=len(text_rows),groups=len(groups),graph_schema=next(iter(schemas)),vocabulary_sha256=vhash,

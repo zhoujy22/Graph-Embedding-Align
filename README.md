@@ -2,7 +2,7 @@
 
 使用电路图训练表征，再将图表征对齐到小型语言模型，完成功能描述、实现说明和等价变体的 PPA 排序。
 
-**新实验入口：** [等价组联合训练与数据接入操作手册](docs/equivalent_group_runbook.md)。每个寄存器/输出 fan-in cone 生成一个 token，配合 cone 连接和网表属性文本输入 LLM；冻结 GNN 的局部编码可按内容复用。同一原始设计的全部有效变体组成一组，分别按面积、功耗、整设计 setup slack 排序；联合优化功能文本、实现文本、功能一致性和 listwise 排序损失。HierRTL 用于 GNN 预训练，生成数据用于后续对齐/全量微调。
+**新实验入口：** [等价组联合训练与数据接入操作手册](docs/equivalent_group_runbook.md)。每个寄存器/输出 fan-in cone 生成一个 token，配合 cone 连接和网表属性文本输入 LLM；冻结 GNN 的局部编码可按内容复用。同一原始设计的全部有效变体组成一组，分别按面积、功耗、整设计 setup slack 排序；联合优化功能文本、实现文本、功能一致性和 listwise 排序损失。HierRTL 用于 GNN 预训练，生成数据用于后续对齐/全量微调。 当前 Incremental-RTLOpt 已固定为 240 个训练组、60 个验证组；导入保留原划分，开发评测使用 `--split validation`（暂无 test 集）。
 
 以下保留第一版 baseline 的运行方式和架构图，便于复现实验；其中单任务 SFT 与数值 PPA 预测不代表新的组级训练入口。
 
