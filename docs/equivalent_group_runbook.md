@@ -62,7 +62,7 @@ python scripts/import_equivalent_dataset.py \
 
 划分避免同一设计的变体跨 split，但输入 family 基于源设计哈希，并不自动识别近重复 RTL 家族。严格泛化实验还需审核近重复以及 HierRTL GNN 预训练是否见过下游 holdout。
 
-导入要求词表逐项相同，并读取每个变体 `design_yosys_netlist.json`，输出 cones/*.json、groups.jsonl、text.jsonl 和 split_manifest.json。不要只下载 graph.npz。原始图路径相对 manifest 保留，迁移需保留目录关系或重新导入。
+导入要求词表逐项相同，并读取每个变体 `design_yosys_netlist.json`，合并读取 `train/` 与 `validation/` 的 records/ranking_groups 表并校验目录与 split 字段一致，输出 cones/*.json、groups.jsonl、text.jsonl 和 split_manifest.json。不要只下载 graph.npz。原始图路径相对 manifest 保留，迁移需保留目录关系或重新导入。
 
 ### B：先完成 alignment
 

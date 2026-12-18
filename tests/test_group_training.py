@@ -148,6 +148,23 @@ class GroupTests(unittest.TestCase):
             pred['rankings']['area_um2']=[['test0']]
             self.assertEqual(evaluator.evaluate(rows,[pred])['metrics']['area_um2']['group_exact_accuracy'],0.)
             self.assertEqual(evaluator.evaluate(rows,[])['metrics']['power_mW']['group_macro_relation_accuracy'],0.)
+            # New Hugging Face layout stores tables under train/validation folders.
+            for kind,items in [('records',records),('ranking_groups',groups)]:
+                (source/(kind+'.jsonl')).unlink()
+                for split in ('train','validation','test'):
+                    folder=source/split;folder.mkdir(exist_ok=True)
+                    (folder/(kind+'.jsonl')).write_text('\n'.join(json.dumps(r) for r in items if r['split']==split))
+            partitioned=root/'partitioned'
+            by_folder=importer.import_dataset(source,partitioned,source/'vocabulary.json')
+            self.assertEqual(by_folder['groups'],3)
+            invalid=source/'train'/'records.jsonl'
+            old=invalid.read_text();invalid.write_text(json.dumps(dict(records[0],split='validation'))+'\n'+old)
+            with self.assertRaisesRegex(ValueError,'Folder/split mismatch'):
+                importer.import_dataset(source,root/'invalid_folder',source/'vocabulary.json')
+            invalid.write_text(old)
+            for kind,items in [('records',records),('ranking_groups',groups)]:
+                for split in ('train','validation','test'):(source/split/(kind+'.jsonl')).unlink()
+                (source/(kind+'.jsonl')).write_text('\n'.join(json.dumps(r) for r in items))
             # Published dataset has train/validation only; preserve its assignment and provenance.
             for r in records+groups:
                 if r['split']=='test':r['split']='validation'

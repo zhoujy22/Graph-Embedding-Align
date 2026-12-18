@@ -27,7 +27,21 @@ def import_dataset(source,out,pretrain_vocabulary,validation_families=0,test_fam
         p=(source/name).resolve()
         if source not in p.parents or not p.is_file():raise ValueError('Missing/escaping export path: '+name)
         return p
-    rows=read(source/'records.jsonl');index={};families={};schemas=set()
+    def split_rows(name):
+        root_file=source/(name+'.jsonl')
+        split_files=[source/s/(name+'.jsonl') for s in ('train','validation','test')]
+        if root_file.exists():
+            if any(p.exists() for p in split_files):raise ValueError('Mixed root and split tables')
+            return read(root_file)
+        if not any(p.exists() for p in split_files):raise ValueError('Missing '+name+' table')
+        result=[]
+        for split,path in zip(('train','validation','test'),split_files):
+            if path.exists():
+                part=read(path)
+                if any(r.get('split')!=split for r in part):raise ValueError('Folder/split mismatch: '+str(path))
+                result.extend(part)
+        return result
+    rows=split_rows('records');index={};families={};schemas=set()
     for r in rows:
         if r['id'] in index:raise ValueError('Duplicate record ID')
         split=r['split'];family=r['design_group']
@@ -43,7 +57,7 @@ def import_dataset(source,out,pretrain_vocabulary,validation_families=0,test_fam
     # original design before ranking. Cone slack uses different endpoints across
     # these groups and is deliberately excluded from whole-design objectives.
     merged={};source_groups=set()
-    for g in read(source/'ranking_groups.jsonl'):
+    for g in split_rows('ranking_groups'):
         if g['id'] in source_groups:raise ValueError('Duplicate source group')
         source_groups.add(g['id'])
         baseline_ids={index[m['id']]['baseline_id'] for m in g['members']}
