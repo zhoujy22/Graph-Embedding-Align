@@ -25,6 +25,7 @@ def main():
     p.add_argument('--precision', choices=['fp32','bf16'], default='fp32')
     p.add_argument('--grad-accum-steps', type=int, default=1)
     p.add_argument('--gradient-checkpointing', action='store_true')
+    p.add_argument('--consistency-mode', choices=['local','global'], help='Default: local for alignment, inherit for fine-tuning')
     p.add_argument('--consistency-weight', type=float, default=.1); p.add_argument('--rank-weight', type=float, default=1.)
     p.add_argument('--connectivity-only', action='store_true', default=None,
                    help='Keep all cone embeddings and inter-cone connections, omit local netlist JSON')
@@ -60,8 +61,10 @@ def main():
             raise ValueError('Prompt mode must match alignment')
         a.connectivity_only = previous
     a.connectivity_only = bool(a.connectivity_only)
+    if a.consistency_mode is None:
+        a.consistency_mode = state['config'].get('consistency_mode', 'global') if a.stage == 'finetune' else 'local'
     model = GroupCircuitLM(encoder, decoder, connectivity_only=a.connectivity_only,
-                           checkpoint_tasks=a.gradient_checkpointing)
+                           checkpoint_tasks=a.gradient_checkpointing, consistency_mode=a.consistency_mode)
     if a.stage == 'finetune': model.load_state_dict(state['heads'], strict=False)
     model.to(a.device)
     wrapped = DDP(model, device_ids=[torch.cuda.current_device()] if a.device.startswith('cuda') else None) if world > 1 else model
@@ -71,10 +74,11 @@ def main():
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
         if (out/'model.pt').exists(): raise ValueError('Use a new output directory')
-        print(json.dumps(dict(stage=a.stage,world_size=world,effective_group_batch_size=world*a.grad_accum_steps,
+        print(json.dumps(dict(stage=a.stage,consistency_mode=a.consistency_mode,world_size=world,effective_group_batch_size=world*a.grad_accum_steps,
                               trainable_parameters=sum(v.numel() for v in model.parameters() if v.requires_grad))),flush=True)
     best = float('inf')
     names = ['loss','function_loss','implementation_loss','consistency_loss','ranking_loss']
+    if a.consistency_mode == 'local': names.append('changed_registers')
     def forward(row, training):
         with torch.autocast(device_type=torch.device(a.device).type,dtype=torch.bfloat16,enabled=a.precision=='bf16'):
             return (wrapped if training else model)(row,tokenizer,a.device,a.max_length,a.consistency_weight,a.rank_weight)

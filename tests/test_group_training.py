@@ -50,6 +50,13 @@ class GroupTests(unittest.TestCase):
         vocab={'$dff':0,'[PORT_INPUT]':1,'[PORT_OUTPUT]':2}
         base=extract_cones(net,vocab)
         self.assertEqual(base['cones'][1]['sources'],['C0'])
+        from circuit_repr.cones import register_endpoints
+        with tempfile.TemporaryDirectory() as folder:
+            legacy = copy.deepcopy(base)
+            for c in legacy['cones']: del c['endpoint']
+            (Path(folder)/'design_yosys_netlist.json').write_text(json.dumps(net))
+            member = dict(graph_path=str(Path(folder)/'graph.npz'))
+            self.assertEqual(register_endpoints(member,legacy),{'cell::r0':0,'cell::r1':1})
         changed=copy.deepcopy(net);changed['modules']['top']['cells']['r0']['connections']['D']=['1']
         other=extract_cones(changed,vocab)
         self.assertNotEqual(base['cones'][0]['key'],other['cones'][0]['key'])
@@ -78,6 +85,23 @@ class GroupTests(unittest.TestCase):
         torch.testing.assert_close(torch.autograd.grad(loss, embeds)[0], grad)
         hook.remove()
         self.assertLessEqual(max(sizes),128)
+
+    def test_changed_register_consistency(self):
+        from circuit_repr.group_model import local_consistency
+        def cone(name, key):
+            return dict(endpoint='cell::'+name, key=key, endpoint_index=0, attributes=[dict(type='$dff')])
+        a = torch.tensor([[1.,0.],[0.,1.]], requires_grad=True)
+        b = torch.tensor([[0.,1.],[0.,1.]], requires_grad=True)
+        original = (a, dict(cones=[cone('r','a'),cone('same','b')]))
+        edited = (b, dict(cones=[cone('same','b'),cone('r','c')]))
+        loss, n = local_consistency([original, edited, original], [{}, {}, {}])
+        self.assertEqual(n, 1)
+        torch.testing.assert_close(loss, torch.tensor(1.))
+        loss.backward()
+        self.assertGreater(a.grad[0].abs().sum(),0)
+        self.assertEqual(a.grad[1].abs().sum(),0)
+        self.assertEqual(b.grad[0].abs().sum(),0)
+        self.assertEqual(local_consistency([original,original],[{},{}])[1],0)
 
     def test_order_and_ties(self):
         self.assertEqual(tiers([1,1.05,1.1],-1,.06),[[0,1],[2]])

@@ -71,7 +71,7 @@ def extract_cones(netlist, vocabulary):
         edge_index=[[a for a,b in pairs],[b for a,b in pairs]]
         content=dict(format=CONE_FORMAT,endpoint_index=local[endpoint],x=x,edge_index=edge_index,attributes=attributes,pin_edges=detailed)
         key=hashlib.sha256(json.dumps(content,sort_keys=True,separators=(',',':')).encode()).hexdigest()
-        cones.append(dict(id=cone_ids[endpoint],key=key,endpoint_index=local[endpoint],
+        cones.append(dict(id=cone_ids[endpoint],endpoint=endpoint,key=key,endpoint_index=local[endpoint],
                           boundary_nodes={str(len(ids) if feedback and n==endpoint else local[n]):cone_ids.get(n,input_ids.get(n)) for n in sorted(boundary)},x=x,edge_index=edge_index,
                           sources=sorted(cone_ids.get(n,input_ids.get(n)) for n in boundary),
                           attributes=attributes,pin_edges=detailed))
@@ -102,6 +102,32 @@ def load_cones(member):
     data=json.loads(Path(member['cone_path']).read_text())
     if data.get('format')!=CONE_FORMAT or not data['cones']:raise ValueError('Unsupported/empty cone representation')
     return data
+
+
+def register_endpoints(member, data):
+    """v1 stored only positional IDs. Recover the original ordering from its own netlist."""
+    cones = data['cones']
+    if all('endpoint' in c for c in cones):
+        names = [c['endpoint'] for c in cones]
+    else:
+        path = Path(member['graph_path']).with_name('design_yosys_netlist.json')
+        if not path.is_file():
+            raise ValueError(f'Missing {path} for legacy cone matching. Restore netlists or use --consistency-mode global')
+        module, = json.loads(path.read_text())['modules'].values()
+        names = sorted(['cell::' + n for n, c in module['cells'].items() if c['type'] in REGISTERS]
+                       + ['port::output::' + n for n, p in module['ports'].items() if p['direction'] == 'output'])
+        if any(c['id'] != f'C{i}' for i, c in enumerate(cones)):
+            raise ValueError('Legacy cone order mismatch. Reimport this dataset.')
+    if len(names) != len(cones) or len(set(names)) != len(names):
+        raise ValueError('Inconsistent cone endpoints')
+    result = {}
+    for i, (name, cone) in enumerate(zip(names, cones)):
+        kind = cone['attributes'][cone['endpoint_index']]['type']
+        if name.startswith('cell::') != (kind in REGISTERS):
+            raise ValueError('Cone endpoint type mismatch')
+        if kind in REGISTERS:
+            result[name] = i
+    return result
 
 
 def topology_prompt(data, connectivity_only=False):

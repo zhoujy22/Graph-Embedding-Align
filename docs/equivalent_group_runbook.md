@@ -34,9 +34,11 @@ Task: describe functionality / implementation
 
 ```text
 mean CE(function_i) + mean CE(implementation_i)
-+ consistency_weight × 功能分支池化向量的组内一致性
++ consistency_weight × 改写寄存器 cone 功能向量的平均余弦距离
 + rank_weight × 全组 ListNet KL（三指标均值）
 ```
+
+阶段 B 默认使用 `--consistency-mode local`。按同一设计的寄存器端点对齐，在各端点按 cone 指纹去重，只计算至少有两种局部实现的寄存器。先对该端点所有不同实现对求平均余弦距离，再对变化端点取平均。没有变化的组贡献零，日志 `validation_changed_registers` 为每个验证组平均变化端点数。指纹反映数组内容，不能证明结构非同构。旧数据通过 graph.npz 旁的原始 Yosys JSON 恢复端点，要求改写保留寄存器身份。阶段 C 默认继承 B 的模式，旧 checkpoint 继承 global。复现旧实验可显式指定 `--consistency-mode global`。不同模式的总损失不宜直接比较。
 
 排序头从各变体最后一个 prompt token 的 LLM 隐藏状态输出三个分数，分别排序面积、功耗和整设计 setup slack；分数越高越优。因果位置在答案之前，不能读取实现参考答案。面积/功耗越小越优、slack 越大越优。局部 cone slack 因终点不同不跨 cone 比较。每个训练样本仍是完整等价组。
 

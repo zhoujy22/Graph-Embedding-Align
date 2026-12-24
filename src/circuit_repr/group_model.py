@@ -6,7 +6,7 @@ import torch
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 from torch.nn import functional as F
-from .cones import FrozenConeCache, load_cones, topology_prompt
+from .cones import FrozenConeCache, load_cones, topology_prompt, register_endpoints
 from .prompting import chat_tokens
 from .ranking import OBJECTIVES, tier_ranks
 
@@ -56,8 +56,33 @@ def listwise_loss(scores, ranks):
     return F.kl_div(F.log_softmax(scores.float(), dim=0), target, reduction='sum') / scores.shape[1]
 
 
+def local_consistency(functions, members):
+    """Equal weight per changed register, then per distinct implementation pair."""
+    by_endpoint = {}
+    expected = None
+    for (vectors, data), member in zip(functions, members):
+        endpoints = register_endpoints(member, data)
+        if expected is None:
+            expected = set(endpoints)
+        if set(endpoints) != expected:
+            raise ValueError(f"Register identities differ in {member['id']}. Check netlists or use --consistency-mode global")
+        for name, i in endpoints.items():
+            key = data['cones'][i]['key']
+            by_endpoint.setdefault(name, {}).setdefault(key, vectors[i])
+    losses = []
+    for versions in by_endpoint.values():
+        if len(versions) < 2:
+            continue
+        z = F.normalize(torch.stack(list(versions.values())).float(), dim=-1)
+        # Half squared distance of unit vectors equals 1 - cosine similarity.
+        losses.append((z - z.mean(0)).square().sum() / (len(z) - 1))
+    if not losses:
+        return functions[0][0].float().sum() * 0, 0
+    return torch.stack(losses).mean(), len(losses)
+
+
 class GroupCircuitLM(nn.Module):
-    def __init__(self, encoder, decoder, prefix_tokens=1, connectivity_only=False, checkpoint_tasks=False):
+    def __init__(self, encoder, decoder, prefix_tokens=1, connectivity_only=False, checkpoint_tasks=False, consistency_mode='local'):
         super().__init__()
         self.encoder, self.decoder, self.prefix_tokens = encoder, decoder, prefix_tokens
         h = encoder.config['hidden']; d = decoder.get_input_embeddings().weight.shape[1]
@@ -69,8 +94,9 @@ class GroupCircuitLM(nn.Module):
         self.cone_cache = FrozenConeCache()
         self.connectivity_only = connectivity_only
         self.checkpoint_tasks = checkpoint_tasks
+        self.consistency_mode = consistency_mode
 
-    def representations(self, row, device):
+    def representations(self, row, device, compute_consistency=True):
         functions, implementations, summaries = [], [], []
         for member in row['members']:
             data = load_cones(member)
@@ -78,9 +104,16 @@ class GroupCircuitLM(nn.Module):
             f = self.function_head(g)
             functions.append((f, data))
             implementations.append((f + self.implementation_head(g), data))
-            summaries.append(F.normalize(f.float().mean(0), dim=-1))
-        summaries = torch.stack(summaries)
-        consistency = (summaries - summaries.mean(0)).square().mean()
+            if self.consistency_mode == 'global':
+                summaries.append(F.normalize(f.float().mean(0), dim=-1))
+        self.changed_registers = 0
+        if not compute_consistency:
+            consistency = None
+        elif self.consistency_mode == 'global':
+            summaries = torch.stack(summaries)
+            consistency = (summaries - summaries.mean(0)).square().mean()
+        else:
+            consistency, self.changed_registers = local_consistency(functions, row['members'])
         return functions, implementations, consistency
 
     def assemble(self, vector, tokenizer, prompt, device, answer=None, max_length=1024):
@@ -141,11 +174,12 @@ class GroupCircuitLM(nn.Module):
         implementation_loss = torch.stack(losses).mean()
         loss = function_loss + implementation_loss + consistency_weight * consistency + rank_weight * ranking_loss
         return dict(loss=loss, function_loss=function_loss, implementation_loss=implementation_loss,
-                    consistency_loss=consistency, ranking_loss=ranking_loss)
+                    consistency_loss=consistency, ranking_loss=ranking_loss,
+                    changed_registers=loss.new_tensor(self.changed_registers))
 
     @torch.no_grad()
     def predict(self, row, tokenizer, device, max_length=1024, max_new_tokens=256):
-        shared, variants, _ = self.representations(row, device)
+        shared, variants, _ = self.representations(row, device, compute_consistency=False)
         def generate(vector, prompt):
             args, _ = self.assemble(vector, tokenizer, prompt, device, max_length=max_length)
             args.pop('labels')
