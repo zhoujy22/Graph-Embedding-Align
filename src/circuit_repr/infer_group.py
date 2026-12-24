@@ -23,7 +23,7 @@ def main():
     decoder=AutoModelForCausalLM.from_pretrained(root/'llm' if state['config']['stage']=='finetune' else state['config']['model'])
     decoder.config.use_cache=True
     tok=AutoTokenizer.from_pretrained(root/'tokenizer')
-    model=GroupCircuitLM(encoder,decoder);model.load_state_dict(state['heads'],strict=False);model.to(a.device).eval()
+    model=GroupCircuitLM(encoder,decoder,connectivity_only=state['config'].get('connectivity_only',False));model.load_state_dict(state['heads'],strict=False);model.to(a.device).eval()
     rows=read_groups(a.data,a.split)
     if not rows:raise ValueError('Empty inference split')
     for row in rows:

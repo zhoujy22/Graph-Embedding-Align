@@ -26,6 +26,8 @@ def main():
     p.add_argument('--grad-accum-steps', type=int, default=1)
     p.add_argument('--gradient-checkpointing', action='store_true')
     p.add_argument('--consistency-weight', type=float, default=.1); p.add_argument('--rank-weight', type=float, default=1.)
+    p.add_argument('--connectivity-only', action='store_true', default=None,
+                   help='Keep all cone embeddings and inter-cone connections, omit local netlist JSON')
     a = p.parse_args()
     if a.epochs < 1 or a.grad_accum_steps < 1 or min(a.consistency_weight, a.rank_weight) < 0: raise ValueError('Invalid training arguments')
     if a.lr is None: a.lr = 1e-4 if a.stage == 'align' else 1e-5
@@ -52,7 +54,14 @@ def main():
     decoder.requires_grad_(a.stage == 'finetune'); decoder.config.use_cache = False
     if a.gradient_checkpointing:
         decoder.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
-    model = GroupCircuitLM(encoder, decoder)
+    if a.stage == 'finetune':
+        previous = state['config'].get('connectivity_only', False)
+        if a.connectivity_only and not previous:
+            raise ValueError('Prompt mode must match alignment')
+        a.connectivity_only = previous
+    a.connectivity_only = bool(a.connectivity_only)
+    model = GroupCircuitLM(encoder, decoder, connectivity_only=a.connectivity_only,
+                           checkpoint_tasks=a.gradient_checkpointing)
     if a.stage == 'finetune': model.load_state_dict(state['heads'], strict=False)
     model.to(a.device)
     wrapped = DDP(model, device_ids=[torch.cuda.current_device()] if a.device.startswith('cuda') else None) if world > 1 else model

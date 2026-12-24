@@ -60,6 +60,25 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(len(feedback['x']),2)
         self.assertEqual(feedback['edge_index'],[[1],[0]])
 
+    def test_chunked_answer_matches_full_causal_loss(self):
+        _, decoder = tiny()
+        decoder.requires_grad_(False).eval()
+        model = GroupCircuitLM(GraphEncoder(5,16,1,2,0),decoder,checkpoint_tasks=True)
+        embeds = torch.randn(1, 321, 16, requires_grad=True)
+        labels = torch.randint(0, 4, (1,321))
+        labels[:, :151] = -100
+        args = dict(inputs_embeds=embeds, attention_mask=torch.ones_like(labels), labels=labels)
+        ref = decoder(**args).loss
+        grad = torch.autograd.grad(ref, embeds)[0]
+        sizes = []
+        hook = decoder.get_output_embeddings().register_forward_pre_hook(
+            lambda module, inputs: sizes.append(inputs[0].shape[-2]))
+        loss, _ = model.task_loss(args, 150)
+        torch.testing.assert_close(loss, ref)
+        torch.testing.assert_close(torch.autograd.grad(loss, embeds)[0], grad)
+        hook.remove()
+        self.assertLessEqual(max(sizes),128)
+
     def test_order_and_ties(self):
         self.assertEqual(tiers([1,1.05,1.1],-1,.06),[[0,1],[2]])
         self.assertEqual(tier_ranks([[0,1],[2]],3),[.5,.5,2])
@@ -131,8 +150,9 @@ class GroupTests(unittest.TestCase):
                 launcher=['-m','torch.distributed.run','--nnodes=1','--nproc_per_node=2','--master_addr=127.0.0.1',f'--master_port={port}']
             for stage,checkpoint in [('align',root/'ssl.pt'),('finetune',root/'align/model.pt')]:
                 run(launcher+['-m','circuit_repr.train_group','--stage',stage,'--data',str(out/'groups.jsonl'),'--checkpoint',str(checkpoint),
-                    '--model',str(base),'--output',str(root/stage),'--epochs','1','--gradient-checkpointing'])
+                    '--model',str(base),'--output',str(root/stage),'--epochs','1','--gradient-checkpointing'] + (['--connectivity-only','--rank-weight','0'] if stage=='align' else []))
             tuned=torch.load(root/'finetune/model.pt',weights_only=True)
+            self.assertTrue(tuned['config']['connectivity_only'])
             restored=Qwen2ForCausalLM.from_pretrained(root/'finetune/llm')
             self.assertFalse(torch.equal(restored.model.layers[0].self_attn.q_proj.weight,decoder.model.layers[0].self_attn.q_proj.weight))
             for k,v in enc.state_dict().items():torch.testing.assert_close(tuned['encoder'][k],v,rtol=0,atol=0)

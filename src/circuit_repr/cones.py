@@ -104,9 +104,13 @@ def load_cones(member):
     return data
 
 
-def topology_prompt(data):
+def topology_prompt(data, connectivity_only=False):
     # No source names, measured PPA or reference descriptions.
     connectivity=[dict(id=c['id'],sources=c['sources']) for c in data['cones']]
+    if connectivity_only:
+        return ('Cone tokens above are C0, C1, ... in order. Each line lists the sources of a '
+                'register or output cone. Cj denotes previous register state, Ii a primary input.\n'
+                + '\n'.join(c['id'] + '<-' + ','.join(c['sources']) for c in data['cones']))
     details=[dict(id=c['id'],endpoint_node=c['endpoint_index'],boundary_nodes=c['boundary_nodes'],nodes=c['attributes'],pin_edges=c['pin_edges']) for c in data['cones']]
     return ('Cone tokens below are ordered C0, C1, ... . Each encodes a register/output fan-in cone, '
             'cut at upstream registers and primary inputs. Sources Cj denote previous register state; '

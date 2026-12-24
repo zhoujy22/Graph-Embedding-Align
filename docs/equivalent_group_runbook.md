@@ -64,6 +64,12 @@ python scripts/import_equivalent_dataset.py \
 
 导入要求词表逐项相同，并读取每个变体 `design_yosys_netlist.json`，合并读取 `train/` 与 `validation/` 的 records/ranking_groups 表并校验目录与 split 字段一致，输出 cones/*.json、groups.jsonl、text.jsonl 和 split_manifest.json。不要只下载 graph.npz。原始图路径相对 manifest 保留，迁移需保留目录关系或重新导入。
 
+### 显存与输入模式
+
+训练只对答案位置按最多 128 个 token 分块计算交叉熵。开启 `--gradient-checkpointing` 时，反向传播按变体和任务重算 Qwen 前向，冻结 Qwen 的阶段 B 也生效。这样保留完整组的联合损失，以额外计算换取显存。
+
+40 GB 显卡可在阶段 B 加 `--connectivity-only`，保留全部 cone token 和来源列表，省去逐节点 JSON。此模式不再通过文本提供位宽、常量和端口细节，属于不同输入配置。阶段 C 和推理会从 checkpoint 继承该设置。原有数据无需重新导入。
+
 ### B：先完成 alignment
 
 冻结 GNN 和整个 Qwen，训练功能/实现分支、共享 projector；此命令暂不使用未校准的 PPA 排序监督。
