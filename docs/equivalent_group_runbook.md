@@ -141,3 +141,17 @@ done
 排序输出全部变体的并列层列表。测量容差使用 complete-link 生成层；预测的 --tie-threshold 在模型分数空间，默认 0，只能在 validation 上调节。指标是整组完全正确率、组平均关系准确率及严格优劣准确率；缺失预测计错。文本复用 BLEU/ROUGE；GPT score/embedding similarity 可按原有入口配置。
 
 此版本已进行离线小模型回归和真实图样本的 cone 提取核验；未在用户 GPU 上运行完整 alignment，不能报告实际训练效果或全量缓存命中率。
+
+## 阶段 B 的 cone 表征评测
+
+用 `find outputs -name model.pt` 确认路径，按实际目录修改以下示例。脚本读取 checkpoint 中的 GNN 和两个 MLP，无需加载 Qwen。
+
+```bash
+python -u scripts/evaluate_cones.py \
+  --data data/processed/incremental_cones_split_v1/groups.jsonl \
+  --split validation --device cpu \
+  --checkpoints outputs/cone_align_v2/model.pt outputs/cone_align_local/model.pt outputs/cone_align_local_w1/model.pt \
+  --output outputs/cone_eval/metrics.json
+```
+
+只评测发生变化的寄存器端点，按 cone key 去重。每个查询的正例是同组同端点的其他实现，干扰项来自其他设计家族，未验证功能是否不同。先对查询平均，再按端点、设计逐级平均。余弦相似度差值 gap 等于 positive 减 cross_family。hit@k 表示前 k 个结果中至少有一个正例的概率，并列时按随机顺序取期望。random@k 是在相同候选池随机检索的期望。比较 function 与 gnn 的 gap 和 hit@1，并同时检查 implementation 分支和 Task 2 投影前的 f+s。该评测不衡量文本质量或 PPA 排序准确率。
