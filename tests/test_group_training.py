@@ -42,6 +42,28 @@ def netlist(i=0):
 
 
 class GroupTests(unittest.TestCase):
+    def test_group_learning_rates(self):
+        from circuit_repr.train_group import build_optimizer
+        _, decoder = tiny()
+        model = GroupCircuitLM(GraphEncoder(3,16,1,2,0), decoder)
+        def check(optimizer, rates):
+            assigned = {}
+            for group in optimizer.param_groups:
+                for param in group['params']:
+                    self.assertNotIn(id(param), assigned)
+                    assigned[id(param)] = group['lr']
+            self.assertEqual(set(assigned), {id(p) for p in model.parameters() if p.requires_grad})
+            for name, param in model.named_parameters():
+                if param.requires_grad:
+                    self.assertAlmostEqual(assigned[id(param)], rates[name.split('.')[0]])
+        modules = ['function_head','implementation_head','projector']
+        check(build_optimizer(model,'finetune',1e-5),
+              dict(dict.fromkeys(modules,2e-5), decoder=1e-5,ranking_head=1e-4))
+        check(build_optimizer(model,'finetune',1e-5,3e-5,5e-5),
+              dict(dict.fromkeys(modules,3e-5), decoder=1e-5,ranking_head=5e-5))
+        decoder.requires_grad_(False)
+        check(build_optimizer(model,'align',1e-4), dict.fromkeys(modules+['ranking_head'],1e-4))
+
     def test_register_boundary_and_feedback(self):
         from circuit_repr.cones import extract_cones
         net={'modules':{'top':{'ports':{'clk':{'direction':'input','bits':[2]},'a':{'direction':'input','bits':[3]},'y':{'direction':'output','bits':[5]}},
@@ -196,6 +218,7 @@ class GroupTests(unittest.TestCase):
                     '--model',str(base),'--output',str(root/stage),'--epochs','1','--gradient-checkpointing'] + (['--connectivity-only','--rank-weight','0','--contrastive-weight','0.1','--temperature','0.07'] if stage=='align' else []))
             tuned=torch.load(root/'finetune/model.pt',weights_only=True)
             self.assertTrue(tuned['config']['connectivity_only'])
+            self.assertEqual(tuned['config']['learning_rates'], dict(decoder=1e-5,alignment=2e-5,ranking=1e-4))
             restored=Qwen2ForCausalLM.from_pretrained(root/'finetune/llm')
             self.assertFalse(torch.equal(restored.model.layers[0].self_attn.q_proj.weight,decoder.model.layers[0].self_attn.q_proj.weight))
             for k,v in enc.state_dict().items():torch.testing.assert_close(tuned['encoder'][k],v,rtol=0,atol=0)

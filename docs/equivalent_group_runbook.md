@@ -108,11 +108,13 @@ torchrun --standalone --nproc_per_node=2 -m circuit_repr.train_group \
   --stage finetune --data "$DATA" \
   --checkpoint outputs/cone_align/model.pt \
   --model "$MODEL" --output outputs/cone_finetune \
-  --device cuda --precision bf16 --epochs 2 --lr 1e-5 \
+  --device cuda --precision bf16 --epochs 2 --lr 1e-5 --alignment-lr 2e-5 --ranking-lr 1e-4 \
   --max-length 16384 --gradient-checkpointing \
   --consistency-weight 0.1 --rank-weight 1 \
   2>&1 | tee outputs/cone_finetune/train.log
 ```
+
+阶段 C 的 AdamW 使用三组固定学习率。默认 Qwen 使用 `--lr`，两个表征 MLP 和 projector 使用其 2 倍，排序头使用其 10 倍。可用 `--alignment-lr` 和 `--ranking-lr` 分别指定绝对值。旧命令只传 `--lr` 也会启用分组，复现旧实验时请显式将三项设为相同值。实际值记录在启动日志和 checkpoint 的 `config.learning_rates`。阶段 B 仍使用单一学习率。
 
 整个 LLM 全量更新，GNN 保持冻结；不使用 LoRA。也可将 B 阶段 rank-weight 设为 1 做探索性联合 alignment，但应注明容差未经校准。
 
