@@ -103,6 +103,25 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(b.grad[0].abs().sum(),0)
         self.assertEqual(local_consistency([original,original],[{},{}])[1],0)
 
+    def test_within_design_contrast(self):
+        from circuit_repr.group_model import within_design_contrast
+        a = torch.tensor([1.,0.], requires_grad=True)
+        b = torch.tensor([1.,0.], requires_grad=True)
+        c = torch.tensor([0.,1.], requires_grad=True)
+        endpoints = {'r':{'a':a,'b':b}, 'other':{'c':c}, 'copy':{'c':c}, 'alias':{'a':a}}
+        loss, count, margin = within_design_contrast(endpoints, 1.)
+        self.assertEqual(count, 1)
+        torch.testing.assert_close(margin, torch.tensor(1.))
+        torch.testing.assert_close(loss, torch.nn.functional.softplus(torch.tensor(-1.)))
+        loss.backward()
+        self.assertGreater(c.grad[0], 0)
+        self.assertGreater(a.grad[1], 0)
+        endpoints['r']['d'] = a
+        multi, _, _ = within_design_contrast(endpoints, 1.)
+        torch.testing.assert_close(multi, torch.log(2 + torch.exp(torch.tensor(-1.))))
+        zero, count, _ = within_design_contrast({'r':endpoints['r'], 'alias':{'a':a}}, .07)
+        self.assertEqual((zero.item(), count), (0., 0))
+
     def test_order_and_ties(self):
         self.assertEqual(tiers([1,1.05,1.1],-1,.06),[[0,1],[2]])
         self.assertEqual(tier_ranks([[0,1],[2]],3),[.5,.5,2])
@@ -174,7 +193,7 @@ class GroupTests(unittest.TestCase):
                 launcher=['-m','torch.distributed.run','--nnodes=1','--nproc_per_node=2','--master_addr=127.0.0.1',f'--master_port={port}']
             for stage,checkpoint in [('align',root/'ssl.pt'),('finetune',root/'align/model.pt')]:
                 run(launcher+['-m','circuit_repr.train_group','--stage',stage,'--data',str(out/'groups.jsonl'),'--checkpoint',str(checkpoint),
-                    '--model',str(base),'--output',str(root/stage),'--epochs','1','--gradient-checkpointing'] + (['--connectivity-only','--rank-weight','0'] if stage=='align' else []))
+                    '--model',str(base),'--output',str(root/stage),'--epochs','1','--gradient-checkpointing'] + (['--connectivity-only','--rank-weight','0','--contrastive-weight','0.1','--temperature','0.07'] if stage=='align' else []))
             tuned=torch.load(root/'finetune/model.pt',weights_only=True)
             self.assertTrue(tuned['config']['connectivity_only'])
             restored=Qwen2ForCausalLM.from_pretrained(root/'finetune/llm')

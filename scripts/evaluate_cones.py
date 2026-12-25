@@ -9,7 +9,7 @@ from statistics import mean
 import torch
 from torch import nn
 from circuit_repr.cones import load_cones, register_endpoints, FrozenConeCache
-from circuit_repr.group_model import FORMAT, read_groups
+from circuit_repr.group_model import FORMAT, read_groups, register_versions, within_design_contrast
 from circuit_repr.model import GraphEncoder
 
 
@@ -77,7 +77,7 @@ def evaluate(vectors, samples):
 
 
 @torch.inference_mode()
-def run(path, rows, samples, device):
+def run(path, rows, samples, device, within_design=False):
     state = torch.load(path, map_location='cpu', weights_only=True)
     if state.get('group_format') != FORMAT:
         raise ValueError(f'{path}: expected a cone group checkpoint')
@@ -94,8 +94,9 @@ def run(path, rows, samples, device):
         head = nn.Sequential(nn.Linear(h,h),nn.GELU(),nn.Linear(h,h))
         prefix = name + '_head.'
         head.load_state_dict({k[len(prefix):]:v for k,v in state['heads'].items() if k.startswith(prefix)})
-        return head.eval().to(device)(g)
-    f, s = project('function'), project('implementation')
+        return head.eval().to(device)
+    function_head = project('function')
+    f, s = function_head(g), project('implementation')(g)
     config = state['config']
     result = dict(checkpoint=str(path), epoch=state['epoch'], stage=config['stage'],
                   mode=config.get('consistency_mode','global'), weight=config['consistency_weight'],
@@ -105,6 +106,23 @@ def run(path, rows, samples, device):
         report = evaluate(vectors, samples)
         result['spaces'][name] = report
         print(f"{name:16} " + '  '.join(f'{k}={v:.6f}' for k,v in report['macro'].items()))
+    if within_design:
+        margins = {}
+        for row in rows:
+            shared = []
+            for member in row['members']:
+                data = load_cones(member)
+                g = torch.stack([cache.encode(c, encoder, device) for c in data['cones']])
+                shared.append((function_head(g), data))
+            endpoints = register_versions(shared, row['members'])
+            if endpoints:
+                _, count, margin = within_design_contrast(endpoints, config.get('temperature', .07))
+                if count:
+                    margins[row['id']] = margin.item()
+        result['within_design'] = dict(covered=len(margins), total=len(rows),
+                                       function_margin=mean(margins.values()) if margins else None)
+        print('within_design', result['within_design'])
+        result['within_design']['per_design_margin'] = margins
     return result
 
 
@@ -112,6 +130,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data', required=True)
     p.add_argument('--checkpoints', nargs='+', required=True, type=Path)
+    p.add_argument('--within-design', action='store_true', help='Also compare best positive vs closest other register')
     p.add_argument('--device', default='cpu')
     p.add_argument('--split', choices=['train','validation','test'], default='validation')
     p.add_argument('--output', type=Path, default=Path('outputs/cone_eval/metrics.json'))
@@ -128,7 +147,7 @@ def main():
                            'Exclude self and other endpoints in same family. Uniform random tie breaking '
                            'within 1e-8 of best positive. Macro average queries, endpoints, designs.')
     print(json.dumps(report), flush=True)
-    report['results'] = [run(path,rows,samples,a.device) for path in a.checkpoints]
+    report['results'] = [run(path,rows,samples,a.device,a.within_design) for path in a.checkpoints]
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     print(a.output)

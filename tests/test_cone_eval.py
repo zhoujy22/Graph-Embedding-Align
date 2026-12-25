@@ -40,7 +40,7 @@ class ConeEvaluation(unittest.TestCase):
                     mid = f'{i}_{j}'
                     cone = dict(key=f'{i}_{min(j,1)}',endpoint='cell::r',endpoint_index=0,
                                 attributes=[dict(type='$dff')],x=[[1.,float(i),float(min(j,1))]],edge_index=[[],[]])
-                    (root/mid).write_text(json.dumps(dict(format='register_output_fanin_v1',cones=[cone])))
+                    (root/mid).write_text(json.dumps(dict(format='register_output_fanin_v1',cones=[cone, dict(cone, endpoint='cell::b',key=f'{i}_other',x=[[0.,1.,1.]])])))
                     members.append(dict(id=mid,cone_path=mid,task2='impl'))
                 from circuit_repr.ranking import OBJECTIVES
                 rows.append(dict(**metadata,id=str(i),design_group=str(i),split='validation',members=members,
@@ -49,8 +49,9 @@ class ConeEvaluation(unittest.TestCase):
             data = root/'groups.jsonl'
             data.write_text('\n'.join(map(json.dumps,rows)))
             out = root/'metrics.json'
-            with patch('sys.argv',['eval','--data',str(data),'--checkpoints',str(ckpt),'--output',str(out)]):
+            with patch('sys.argv',['eval','--within-design','--data',str(data),'--checkpoints',str(ckpt),'--output',str(out)]):
                 evaluation.main()
             result = json.loads(out.read_text())
             self.assertEqual(result['unique_cone_versions'],4)
+            self.assertEqual(result['results'][0]['within_design']['covered'],2)
             self.assertEqual(len(result['results'][0]['spaces']),4)

@@ -155,3 +155,16 @@ python -u scripts/evaluate_cones.py \
 ```
 
 只评测发生变化的寄存器端点，按 cone key 去重。每个查询的正例是同组同端点的其他实现，干扰项来自其他设计家族，未验证功能是否不同。先对查询平均，再按端点、设计逐级平均。余弦相似度差值 gap 等于 positive 减 cross_family。hit@k 表示前 k 个结果中至少有一个正例的概率，并列时按随机顺序取期望。random@k 是在相同候选池随机检索的期望。比较 function 与 gnn 的 gap 和 hit@1，并同时检查 implementation 分支和 Task 2 投影前的 f+s。该评测不衡量文本质量或 PPA 排序准确率。
+
+### 阶段 B 的同设计对比实验
+
+沿用阶段 B 的 SSL 初始化和原实验的提示模式、学习率、梯度累积步数。为新实验指定独立输出目录，并在训练命令中加上以下参数。
+
+```bash
+--consistency-mode local --consistency-weight 1.0 --rank-weight 0 \
+--contrastive-weight 0.1 --temperature 0.07
+```
+
+每组独立计算多正样本监督对比损失。仅用发生改写的寄存器作为锚点，按 cone key 去重，同一寄存器其余实现为正样本。同组其他寄存器提供候选负样本，排除与该寄存器任一版本相同的 key。不同寄存器仍可能功能相同，属于弱监督。输出端口不参与。先对每个锚点的正样本平均负对数概率，再对锚点、有效寄存器逐级平均。只作用于 function 分支，无需跨卡交换向量。没有可用对照的组贡献零对比损失。默认权重为 0，阶段 C 若要继续使用需显式传参。
+
+观察 train_contrastive_coverage 和 validation_contrastive_coverage（有有效对比的组占比），validation_contrastive_loss（含跳过组的原始均值），以及 validation_within_design_margin（仅有效组，最近正例余弦减最近候选负例余弦）。多正样本损失下界随正例数变化，比较不同权重时请分别查看文本和检索指标。在 evaluate_cones.py 命令中加 --within-design 可对新旧 checkpoint 同时评估该间隔和覆盖组数。

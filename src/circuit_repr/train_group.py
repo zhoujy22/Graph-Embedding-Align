@@ -1,5 +1,6 @@
 """Group-level alignment / full fine-tuning. Each DDP sample is a complete group."""
 import argparse
+import math
 import json
 import os
 from pathlib import Path
@@ -27,9 +28,13 @@ def main():
     p.add_argument('--gradient-checkpointing', action='store_true')
     p.add_argument('--consistency-mode', choices=['local','global'], help='Default: local for alignment, inherit for fine-tuning')
     p.add_argument('--consistency-weight', type=float, default=.1); p.add_argument('--rank-weight', type=float, default=1.)
+    p.add_argument('--contrastive-weight', type=float, default=0., help='Within-design register contrast, disabled by default')
+    p.add_argument('--temperature', type=float, default=.07)
     p.add_argument('--connectivity-only', action='store_true', default=None,
                    help='Keep all cone embeddings and inter-cone connections, omit local netlist JSON')
     a = p.parse_args()
+    if not math.isfinite(a.contrastive_weight) or a.contrastive_weight < 0 or not math.isfinite(a.temperature) or a.temperature <= 0:
+        p.error('Expected finite contrastive-weight >= 0 and temperature > 0')
     if a.epochs < 1 or a.grad_accum_steps < 1 or min(a.consistency_weight, a.rank_weight) < 0: raise ValueError('Invalid training arguments')
     if a.lr is None: a.lr = 1e-4 if a.stage == 'align' else 1e-5
     world, rank = int(os.getenv('WORLD_SIZE','1')), int(os.getenv('RANK','0'))
@@ -63,6 +68,8 @@ def main():
     a.connectivity_only = bool(a.connectivity_only)
     if a.consistency_mode is None:
         a.consistency_mode = state['config'].get('consistency_mode', 'global') if a.stage == 'finetune' else 'local'
+    if a.contrastive_weight and a.consistency_mode != 'local':
+        p.error('Contrastive training requires --consistency-mode local')
     model = GroupCircuitLM(encoder, decoder, connectivity_only=a.connectivity_only,
                            checkpoint_tasks=a.gradient_checkpointing, consistency_mode=a.consistency_mode)
     if a.stage == 'finetune': model.load_state_dict(state['heads'], strict=False)
@@ -74,24 +81,31 @@ def main():
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
         if (out/'model.pt').exists(): raise ValueError('Use a new output directory')
-        print(json.dumps(dict(stage=a.stage,consistency_mode=a.consistency_mode,world_size=world,effective_group_batch_size=world*a.grad_accum_steps,
+        print(json.dumps(dict(stage=a.stage,consistency_mode=a.consistency_mode,contrastive_weight=a.contrastive_weight,temperature=a.temperature,world_size=world,effective_group_batch_size=world*a.grad_accum_steps,
                               trainable_parameters=sum(v.numel() for v in model.parameters() if v.requires_grad))),flush=True)
     best = float('inf')
     names = ['loss','function_loss','implementation_loss','consistency_loss','ranking_loss']
     if a.consistency_mode == 'local': names.append('changed_registers')
+    if a.contrastive_weight:
+        names.extend(['contrastive_loss','contrastive_registers','contrastive_coverage','within_design_margin'])
     def forward(row, training):
         with torch.autocast(device_type=torch.device(a.device).type,dtype=torch.bfloat16,enabled=a.precision=='bf16'):
-            return (wrapped if training else model)(row,tokenizer,a.device,a.max_length,a.consistency_weight,a.rank_weight)
+            return (wrapped if training else model)(row,tokenizer,a.device,a.max_length,a.consistency_weight,a.rank_weight,a.contrastive_weight,a.temperature)
     for epoch in range(a.epochs):
         model.train(); encoder.eval()
         if a.stage == 'align': decoder.eval()
         sampler.set_epoch(epoch); indices = list(sampler); total = 0.
+        covered = 0.
         optimizer.zero_grad(set_to_none=True)
         for step, index in enumerate(indices):
             count = min(a.grad_accum_steps,len(indices)-(step//a.grad_accum_steps)*a.grad_accum_steps)
             update = (step+1)%a.grad_accum_steps==0 or step+1==len(indices)
             with wrapped.no_sync() if world>1 and not update else nullcontext():
-                loss = forward(rows[index],True)['loss']
+                result = forward(rows[index],True)
+                loss = result['loss']
+                if a.contrastive_weight:
+                    covered += result['contrastive_coverage'].item()
+                del result
                 if not torch.isfinite(loss): raise ValueError('Nonfinite loss')
                 (loss/count).backward()
             if update:
@@ -102,11 +116,15 @@ def main():
             for i in range(rank,len(valid),world):
                 result=forward(valid[i],False)
                 for j,k in enumerate(names): sums[j]+=result[k].item()
-        stats=torch.tensor([total,len(indices),*sums,len(valid[rank::world])],dtype=torch.float64,device=a.device)
+        stats=torch.tensor([total,len(indices),*sums,covered,len(valid[rank::world])],dtype=torch.float64,device=a.device)
         if world>1: dist.all_reduce(stats)
         score=(stats[2]/stats[-1]).item()
         if rank==0:
             log=dict(epoch=epoch,train_loss=(stats[0]/stats[1]).item(),**{'validation_'+k:(stats[2+j]/stats[-1]).item() for j,k in enumerate(names)})
+            if a.contrastive_weight:
+                log['train_contrastive_coverage'] = (stats[-2]/stats[1]).item()
+                coverage = log['validation_contrastive_coverage']
+                log['validation_within_design_margin'] = log['validation_within_design_margin']/coverage if coverage else None
             print(json.dumps(log),flush=True)
             with (out/'metrics.jsonl').open('a') as f: f.write(json.dumps(log)+'\n')
             if score<best:

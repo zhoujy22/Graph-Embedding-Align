@@ -56,8 +56,8 @@ def listwise_loss(scores, ranks):
     return F.kl_div(F.log_softmax(scores.float(), dim=0), target, reduction='sum') / scores.shape[1]
 
 
-def local_consistency(functions, members):
-    """Equal weight per changed register, then per distinct implementation pair."""
+def register_versions(functions, members):
+    """One representative per register and cone key across all variants."""
     by_endpoint = {}
     expected = None
     for (vectors, data), member in zip(functions, members):
@@ -69,6 +69,13 @@ def local_consistency(functions, members):
         for name, i in endpoints.items():
             key = data['cones'][i]['key']
             by_endpoint.setdefault(name, {}).setdefault(key, vectors[i])
+    return by_endpoint
+
+
+def local_consistency(functions, members, by_endpoint=None):
+    """Equal weight per changed register, then per distinct implementation pair."""
+    if by_endpoint is None:
+        by_endpoint = register_versions(functions, members)
     losses = []
     for versions in by_endpoint.values():
         if len(versions) < 2:
@@ -79,6 +86,33 @@ def local_consistency(functions, members):
     if not losses:
         return functions[0][0].float().sum() * 0, 0
     return torch.stack(losses).mean(), len(losses)
+
+
+def within_design_contrast(by_endpoint, temperature):
+    """Supervised contrastive loss over changed registers within one design."""
+    # An unchanged register may repeat in every variant. Count its key only once.
+    pool = {key: v for versions in by_endpoint.values() for key, v in versions.items()}
+    losses, margins = [], []
+    for versions in by_endpoint.values():
+        if len(versions) < 2:
+            continue
+        negatives = [v for key, v in pool.items() if key not in versions]
+        if not negatives:
+            continue
+        n = len(versions)
+        with torch.autocast(device_type=negatives[0].device.type, enabled=False):
+            z = F.normalize(torch.stack([*versions.values(), *negatives]).float(), dim=-1)
+            sims = z[:n] @ z.T
+            mask = torch.eye(n, dtype=torch.bool, device=z.device)
+            pos = sims[:, :n][~mask].view(n, n - 1)
+            neg = sims[:, n:]
+            logits = torch.cat([pos, neg], dim=1) / temperature
+            losses.append(-F.log_softmax(logits, dim=1)[:, :n-1].mean())
+            margins.append((pos.detach().amax(1) - neg.detach().amax(1)).mean())
+    if not losses:
+        zero = next(iter(pool.values())).float().sum() * 0 if pool else None
+        return zero, 0, zero
+    return torch.stack(losses).mean(), len(losses), torch.stack(margins).mean()
 
 
 class GroupCircuitLM(nn.Module):
@@ -155,8 +189,18 @@ class GroupCircuitLM(nn.Module):
             return checkpoint(self._answer_loss, **args, index=index, use_reentrant=False)
         return self._answer_loss(**args, index=index)
 
-    def forward(self, row, tokenizer, device, max_length=1024, consistency_weight=.1, rank_weight=1.):
-        shared, variants, consistency = self.representations(row, device)
+    def forward(self, row, tokenizer, device, max_length=1024, consistency_weight=.1, rank_weight=1.,
+                contrastive_weight=0., temperature=.07):
+        shared, variants, consistency = self.representations(row, device, compute_consistency=not contrastive_weight)
+        contrastive = margin = shared[0][0].new_zeros((), dtype=torch.float32)
+        eligible = 0
+        if contrastive_weight:
+            if self.consistency_mode != 'local':
+                raise ValueError('Within-design contrast requires local consistency')
+            endpoints = register_versions(shared, row['members'])
+            consistency, self.changed_registers = local_consistency(shared, row['members'], endpoints)
+            if endpoints:
+                contrastive, eligible, margin = within_design_contrast(endpoints, temperature)
         function_losses = []
         for vector in shared:
             args, index = self.assemble(vector, tokenizer, FUNCTION_PROMPT, device, row['function'], max_length)
@@ -173,7 +217,10 @@ class GroupCircuitLM(nn.Module):
         ranking_loss = listwise_loss(scores, targets)
         implementation_loss = torch.stack(losses).mean()
         loss = function_loss + implementation_loss + consistency_weight * consistency + rank_weight * ranking_loss
-        return dict(loss=loss, function_loss=function_loss, implementation_loss=implementation_loss,
+        loss = loss + contrastive_weight * contrastive
+        return dict(loss=loss, contrastive_loss=contrastive, contrastive_registers=loss.new_tensor(eligible),
+                    contrastive_coverage=loss.new_tensor(float(eligible > 0)), within_design_margin=margin,
+                    function_loss=function_loss, implementation_loss=implementation_loss,
                     consistency_loss=consistency, ranking_loss=ranking_loss,
                     changed_registers=loss.new_tensor(self.changed_registers))
 
